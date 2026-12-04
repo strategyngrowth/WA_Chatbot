@@ -1,0 +1,49 @@
+{
+  "_catatan": "Link booking Acuity per RMA per jenis konsultasi, dari dokumen 'Link Konsultasi.docx' yang diberikan pemilik bisnis (2026-09-07). Dipakai bot untuk memberi link booking yang PAS ke jenis konsultasi + RMA yang direkomendasikan, bukan cuma satu link generik untuk semua. Kalau pelanggan tidak menyebutkan RMA spesifik, pakai grup 'noSpecificRma' (link 'Our Migration Agent' — tidak memilih RMA tertentu). CATATAN: Nicholas Kish MEMANG HANYA melayani 2 jenis konsultasi (general & refusal) — dikonfirmasi pemilik bisnis (2026-09-07), BUKAN data yang belum lengkap. Kalau pelanggan minta Nicholas Kish untuk 4 jenis lain (cancellation/overstay/art/ministerial), bot HARUS bilang jujur bahwa Nicholas tidak melayani jenis itu dan menyarankan RMA lain (lihat instruksi di src/answer.js / README 5e) — bukan diam-diam mengarahkan ke link umum seolah-olah itu tetap booking dengan Nicholas.",
+  "byRma": {
+    "Flavia McDonald": {
+      "general": "https://onederland.as.me/?appointmentType=category:General%20Visa%20Consultation%20%7C%20Flavia%20McDonald",
+      "refusal": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Refusal%20%7C%20Flavia%20McDonald",
+      "cancellation": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Cancellation%20%7C%20Flavia%20McDonald",
+      "overstay": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Overstay%20%7C%20Flavia%20McDonald",
+      "art": "https://onederland.as.me/?appointmentType=category:Administrative%20Review%20Tribunal%20%7C%20Flavia%20McDonald",
+      "ministerial": "https://onederland.as.me/?appointmentType=category:Ministerial%20Intervention%20%7C%20Flavia%20McDonald"
+    },
+    "Abrar Ali Khan Mohammed": {
+      "general": "https://onederland.as.me/?appointmentType=category:General%20Visa%20Consultation%20%7C%20Abrar%20Ali",
+      "refusal": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Refusal%20%7C%20Abrar%20Ali",
+      "cancellation": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Cancellation%20%7C%20Abrar%20Ali",
+      "overstay": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Overstay%20%7C%20Abrar%20Ali",
+      "art": "https://onederland.as.me/?appointmentType=category:Administrative%20Review%20Tribunal%20%7C%20Abrar%20Ali",
+      "ministerial": "https://onederland.as.me/?appointmentType=category:Ministerial%20Intervention%20%7C%20Abrar%20Ali"
+    },
+    "Nicholas Kish": {
+      "general": "https://onederland.as.me/?appointmentType=category:General%20Visa%20Consultation%20%7C%20Nicholas%20Kish",
+      "refusal": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Refusal%20%7C%20Nicholas%20Kish"
+    },
+    "Berta Mikhael": {
+      "general": "https://onederland.as.me/?appointmentType=category:General%20Visa%20Consultation%20%7C%20Berta%20Mikhael",
+      "refusal": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Refusal%20%7C%20Berta%20Mikhael",
+      "cancellation": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Cancellation%20%7C%20Berta%20Mikhael",
+      "overstay": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Overstay%20%7C%20Berta%20Mikhael",
+      "art": "https://onederland.as.me/?appointmentType=category:Administrative%20Review%20Tribunal%20%7C%20Berta%20Mikhael",
+      "ministerial": "https://onederland.as.me/?appointmentType=category:Ministerial%20Intervention%20%7C%20Berta%20Mikhael"
+    },
+    "Indah Melindasari": {
+      "general": "https://onederland.as.me/?appointmentType=category:General%20Visa%20Consultation%20%7C%20Indah%20Melindasari",
+      "refusal": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Refusal%20%7C%20Indah%20Melindasari",
+      "cancellation": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Cancellation%20%7C%20Indah%20Melindasari",
+      "overstay": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Overstay%20%7C%20Indah%20Melindasari",
+      "art": "https://onederland.as.me/?appointmentType=category:Administrative%20Review%20Tribunal%20%7C%20Indah%20Melindasari",
+      "ministerial": "https://onederland.as.me/?appointmentType=category:Ministerial%20Intervention%20%7C%20Indah%20Melindasari"
+    }
+  },
+  "noSpecificRma": {
+    "general": "https://onederland.as.me/?appointmentType=category:General%20Visa%20Consultation%20%7C%20Our%20Migration%20Agent",
+    "refusal": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Refusal%20%7C%20Our%20Migration%20Agent",
+    "cancellation": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Cancellation%20%7C%20Our%20Migration%20Agent",
+    "overstay": "https://onederland.as.me/?appointmentType=category:Australia%20Visa%20Overstay%20%7C%20Our%20Migration%20Agent",
+    "art": "https://onederland.as.me/?appointmentType=category:Administrative%20Review%20Tribunal%20%7C%20Our%20Migration%20Agent",
+    "ministerial": "https://onederland.as.me/?appointmentType=category:Ministerial%20Intervention%20%7C%20Our%20Migration%20Agent"
+  }
+}

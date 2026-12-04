@@ -1,0 +1,595 @@
+<title>Setup Server Chatbot WA</title>
+<style>
+  :root {
+    --bg: #f6f5f1;
+    --surface: #ffffff;
+    --surface-alt: #eceee8;
+    --text: #1c211d;
+    --text-muted: #5b6459;
+    --accent: #2e6b52;
+    --accent-strong: #204d3b;
+    --accent-soft: #dceae1;
+    --line: #dcdace;
+    --code-bg: #1b2420;
+    --code-text: #e7efe9;
+    --code-muted: #8aa596;
+    --warn: #9a5b1e;
+    --warn-soft: #f3e4d2;
+    --step-num: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141812;
+      --surface: #1b2119;
+      --surface-alt: #212922;
+      --text: #e9ede7;
+      --text-muted: #9aa79c;
+      --accent: #6fd3aa;
+      --accent-strong: #8fe3bd;
+      --accent-soft: #1e362b;
+      --line: #2b332c;
+      --code-bg: #0d110e;
+      --code-text: #d9e6dc;
+      --code-muted: #6d8577;
+      --warn: #e3a25b;
+      --warn-soft: #3a2a16;
+      --step-num: #10150f;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141812;
+    --surface: #1b2119;
+    --surface-alt: #212922;
+    --text: #e9ede7;
+    --text-muted: #9aa79c;
+    --accent: #6fd3aa;
+    --accent-strong: #8fe3bd;
+    --accent-soft: #1e362b;
+    --line: #2b332c;
+    --code-bg: #0d110e;
+    --code-text: #d9e6dc;
+    --code-muted: #6d8577;
+    --warn: #e3a25b;
+    --warn-soft: #3a2a16;
+    --step-num: #10150f;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  h1, h2, h3 {
+    font-family: "Fraunces", Georgia, serif;
+    color: var(--text);
+    text-wrap: balance;
+    font-weight: 600;
+  }
+  a { color: var(--accent-strong); }
+  code, pre, .mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 clamp(16px, 4vw, 48px) 96px;
+  }
+
+  /* header */
+  header.hero {
+    padding: 56px 0 40px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 40px;
+  }
+  .eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--accent-strong);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 22px;
+    height: 1px;
+    background: var(--accent-strong);
+    display: inline-block;
+  }
+  h1.title {
+    font-size: clamp(30px, 4.4vw, 44px);
+    line-height: 1.08;
+    margin: 0 0 14px;
+    max-width: 16ch;
+  }
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 17px;
+    max-width: 62ch;
+    margin: 0 0 28px;
+  }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .pill {
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 100px;
+    background: var(--surface-alt);
+    color: var(--text-muted);
+    border: 1px solid var(--line);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pill strong { color: var(--text); font-weight: 600; }
+
+  /* layout: content + toc */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 700px) 220px;
+    gap: 56px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { display: none; }
+  }
+
+  nav.toc {
+    position: sticky;
+    top: 32px;
+    font-size: 13.5px;
+  }
+  nav.toc .toc-label {
+    font-family: "JetBrains Mono", monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+  }
+  nav.toc ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 1px solid var(--line);
+  }
+  nav.toc li { margin: 0; }
+  nav.toc a {
+    display: block;
+    padding: 7px 0 7px 16px;
+    margin-left: -1px;
+    border-left: 1px solid transparent;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+  nav.toc a:hover { color: var(--text); border-left-color: var(--accent); }
+
+  /* steps */
+  section.step {
+    padding: 36px 0;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 24px;
+  }
+  section.step:last-of-type { border-bottom: none; }
+  .step-head {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 14px;
+  }
+  .step-num {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--step-num);
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 600;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .step h2 {
+    font-size: 22px;
+    margin: 0;
+  }
+  .step > p { margin: 0 0 14px; }
+  .step ul, .step ol.substeps {
+    margin: 0 0 16px;
+    padding-left: 22px;
+  }
+  .step li { margin-bottom: 6px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin: 16px 0;
+  }
+  .card h3 {
+    font-size: 15px;
+    font-family: "Public Sans", sans-serif;
+    font-weight: 700;
+    margin: 0 0 10px;
+  }
+
+  pre.code {
+    background: var(--code-bg);
+    color: var(--code-text);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 13.5px;
+    line-height: 1.65;
+    margin: 12px 0;
+    position: relative;
+  }
+  pre.code .tag {
+    position: absolute;
+    top: 8px;
+    right: 44px;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--code-muted);
+  }
+  pre.code .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    background: transparent;
+    border: 1px solid #3a463e;
+    color: var(--code-muted);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  pre.code .copy-btn:hover { color: var(--code-text); border-color: var(--code-text); }
+  pre.code .copy-btn:focus-visible,
+  a:focus-visible, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  pre.code code { display: block; padding-top: 14px; white-space: pre; }
+  pre.code.no-tag code { padding-top: 0; }
+
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    border-radius: 0 10px 10px 0;
+    padding: 12px 16px;
+    margin: 16px 0;
+    font-size: 14.5px;
+  }
+  .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+  .callout strong { display: block; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .callout.warn strong { color: var(--warn); }
+  .callout:not(.warn) strong { color: var(--accent-strong); }
+
+  .path { background: var(--surface-alt); padding: 2px 6px; border-radius: 5px; font-size: 0.92em; }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+  .option-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 18px 6px;
+  }
+  .option-card .option-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--accent-strong);
+    margin-bottom: 6px;
+  }
+  .option-card h3 { font-size: 16px; margin: 0 0 8px; }
+  .option-card p.desc { color: var(--text-muted); font-size: 13.5px; margin: 0 0 12px; }
+
+  .checklist {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 10px;
+  }
+  .checklist li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 14.5px;
+  }
+  .checklist input[type="checkbox"] {
+    margin-top: 3px;
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+
+  footer {
+    margin-top: 48px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+</style>
+
+<div class="page">
+  <header class="hero">
+    <div class="eyebrow">Panduan Instalasi &middot; Windows</div>
+    <h1 class="title">Menjadikan PC Windows sebagai Server Chatbot WA</h1>
+    <p class="subtitle">
+      Langkah demi langkah memasang <span class="mono">wa-chatbot</span> di komputer Windows
+      pribadi, lalu membuatnya menyala dan membalas pesan WhatsApp secara otomatis
+      24 jam &mdash; termasuk saat komputer di-restart.
+    </p>
+    <div class="meta-row">
+      <span class="pill">Waktu: <strong>&plusmn; 30&ndash;45 menit</strong></span>
+      <span class="pill">OS: <strong>Windows 10 / 11</strong></span>
+      <span class="pill">Butuh: <strong>hak Administrator</strong></span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="Daftar langkah">
+      <div class="toc-label">Langkah</div>
+      <ol>
+        <li><a href="#s1">1. Siapkan komputer</a></li>
+        <li><a href="#s2">2. Pasang Node.js</a></li>
+        <li><a href="#s3">3. Letakkan folder proyek</a></li>
+        <li><a href="#s4">4. Pasang dependency</a></li>
+        <li><a href="#s5">5. Isi API key</a></li>
+        <li><a href="#s6">6. Ambil data website</a></li>
+        <li><a href="#s7">7. Uji coba &amp; scan QR</a></li>
+        <li><a href="#s8">8. Cegah komputer tidur</a></li>
+        <li><a href="#s9">9. Jalankan otomatis 24 jam</a></li>
+        <li><a href="#s10">10. Perawatan rutin</a></li>
+      </ol>
+    </nav>
+
+    <main>
+
+      <section class="step" id="s1">
+        <div class="step-head"><span class="step-num">1</span><h2>Siapkan komputer</h2></div>
+        <p>Pilih PC/laptop yang jarang dimatikan &mdash; ini yang akan jadi "server" bot Anda.</p>
+        <ul>
+          <li>Sambungkan ke internet stabil. <strong>Kabel LAN lebih disarankan</strong> daripada WiFi kalau tersedia.</li>
+          <li>Kalau pakai laptop, biarkan tetap tercolok ke listrik (jangan andalkan baterai).</li>
+          <li>Pastikan Anda login sebagai akun dengan hak <strong>Administrator</strong> &mdash; dibutuhkan di beberapa langkah nanti.</li>
+        </ul>
+        <div class="callout">
+          <strong>Tidak perlu buka port apa pun</strong>
+          Bot ini hanya melakukan koneksi keluar (ke WhatsApp dan ke API Claude), jadi tidak perlu
+          pengaturan router, port forwarding, atau firewall khusus.
+        </div>
+      </section>
+
+      <section class="step" id="s2">
+        <div class="step-head"><span class="step-num">2</span><h2>Pasang Node.js</h2></div>
+        <p>Node.js adalah mesin yang menjalankan bot ini.</p>
+        <ol class="substeps">
+          <li>Buka <a href="https://nodejs.org" target="_blank" rel="noopener">nodejs.org</a>, unduh versi <strong>LTS</strong> (yang direkomendasikan) untuk Windows.</li>
+          <li>Jalankan installer-nya, klik Next terus sampai selesai (opsi default sudah tepat).</li>
+          <li>Restart komputer sekali supaya PATH ter-update dengan bersih (opsional, tapi disarankan).</li>
+          <li>Buka <strong>PowerShell</strong> (klik kanan tombol Start &rarr; "Windows PowerShell" atau "Terminal"), lalu cek instalasinya:</li>
+        </ol>
+        <pre class="code no-tag"><code>node -v
+npm -v</code></pre>
+        <p>Kalau muncul nomor versi (mis. <span class="mono">v22.x.x</span>), Node.js sudah siap.</p>
+        <div class="callout warn">
+          <strong>Error saat <span class="mono">npm -v</span>?</strong>
+          Kalau muncul pesan <span class="mono">"running scripts is disabled on this system"</span>,
+          itu artinya PowerShell memblokir script secara default (ini normal di Windows). Perbaiki
+          dengan menjalankan baris ini sekali saja, lalu ketik <span class="mono">Y</span> saat diminta konfirmasi:
+          <pre class="code no-tag" style="margin-top:10px;"><code>Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned</code></pre>
+          Coba <span class="mono">npm -v</span> lagi setelahnya. Kalau masih error, tutup jendela PowerShell dan buka yang baru.
+        </div>
+      </section>
+
+      <section class="step" id="s3">
+        <div class="step-head"><span class="step-num">3</span><h2>Letakkan folder proyek</h2></div>
+        <p>
+          Ekstrak file <span class="path">wa-chatbot.zip</span> yang sudah Anda unduh ke lokasi
+          permanen &mdash; jangan di Desktop atau folder Download yang sering dibersihkan.
+        </p>
+        <div class="callout">
+          <strong>Rekomendasi lokasi</strong>
+          <span class="mono">C:\Server\wa-chatbot</span> &mdash; buat foldernya lewat File Explorer,
+          lalu ekstrak isi zip ke situ.
+        </div>
+        <p>Buka folder tersebut di PowerShell:</p>
+        <pre class="code no-tag"><code>cd C:\Server\wa-chatbot</code></pre>
+      </section>
+
+      <section class="step" id="s4">
+        <div class="step-head"><span class="step-num">4</span><h2>Pasang dependency</h2></div>
+        <p>Masih di PowerShell, di dalam folder proyek, jalankan:</p>
+        <pre class="code no-tag"><code>npm install</code></pre>
+        <p>Proses ini mengunduh semua library yang dibutuhkan bot (Baileys, Claude SDK, dll). Tunggu sampai selesai &mdash; biasanya 1&ndash;3 menit.</p>
+      </section>
+
+      <section class="step" id="s5">
+        <div class="step-head"><span class="step-num">5</span><h2>Isi API key</h2></div>
+        <pre class="code no-tag"><code>copy .env.example .env
+notepad .env</code></pre>
+        <p>Di Notepad yang terbuka, isi minimal baris ini dengan API key Anda dari <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>:</p>
+        <pre class="code no-tag"><code>ANTHROPIC_API_KEY=sk-ant-...</code></pre>
+        <p>Simpan file (<span class="mono">Ctrl+S</span>) lalu tutup Notepad.</p>
+      </section>
+
+      <section class="step" id="s6">
+        <div class="step-head"><span class="step-num">6</span><h2>Ambil data website (knowledge base)</h2></div>
+        <p>Perintah ini membaca seluruh isi situs Anda supaya bot tahu apa yang boleh dijawab:</p>
+        <pre class="code no-tag"><code>npm run crawl -- https://www.onederland.com.au</code></pre>
+        <p>Tunggu sampai muncul tulisan <span class="mono">Selesai. X halaman, Y chunk teks.</span> Jalankan ulang perintah ini kapan pun konten website berubah.</p>
+      </section>
+
+      <section class="step" id="s7">
+        <div class="step-head"><span class="step-num">7</span><h2>Uji coba &amp; scan QR (wajib dilakukan manual sekali)</h2></div>
+        <p>Sebelum dijadikan layanan otomatis, jalankan dulu secara manual untuk menautkan nomor WhatsApp:</p>
+        <pre class="code no-tag"><code>npm start</code></pre>
+        <ol class="substeps">
+          <li>Sebuah QR code akan muncul di jendela PowerShell.</li>
+          <li>Di HP: buka WhatsApp &rarr; <strong>Setelan &rarr; Perangkat Tertaut &rarr; Tautkan Perangkat</strong>, lalu scan QR tersebut.</li>
+          <li>Setelah muncul <span class="mono">✅ Terhubung ke WhatsApp</span>, coba kirim pesan dari HP lain ke nomor itu dan pastikan bot membalas.</li>
+          <li>Tekan <span class="mono">Ctrl+C</span> di PowerShell untuk menghentikan setelah yakin berjalan baik.</li>
+        </ol>
+        <div class="callout">
+          <strong>Kenapa harus manual dulu?</strong>
+          Sesi login WhatsApp yang berhasil di-scan disimpan di folder <span class="path">auth_session</span>.
+          Setelah folder ini ada, langkah 9 (jalan otomatis sebagai layanan) tidak akan minta scan QR lagi ---
+          kecuali Anda logout manual dari HP.
+        </div>
+      </section>
+
+      <section class="step" id="s8">
+        <div class="step-head"><span class="step-num">8</span><h2>Cegah komputer tidur / mati sendiri</h2></div>
+        <p>Bot hanya bisa membalas kalau komputernya menyala dan tidak sedang sleep.</p>
+        <ol class="substeps">
+          <li>Buka <strong>Settings &rarr; System &rarr; Power &amp; battery</strong> (atau cari "Edit power plan" di Start menu).</li>
+          <li>Atur <strong>Screen and sleep &rarr; When plugged in, put my device to sleep</strong> menjadi <strong>Never</strong>.</li>
+          <li>Kalau ini laptop, atur juga versi "on battery"-nya ke <strong>Never</strong> (jaga-jaga kalau kabelnya tercabut).</li>
+          <li>Layar boleh tetap diatur mati untuk hemat daya &mdash; yang penting bukan sistemnya yang sleep.</li>
+        </ol>
+        <div class="callout warn">
+          <strong>Windows Update</strong>
+          Windows kadang restart otomatis untuk update. Buka <strong>Settings &rarr; Windows Update &rarr;
+          Advanced options &rarr; Active hours</strong>, lalu atur jam aktif sesuai jam operasional bisnis Anda
+          supaya restart otomatis tidak terjadi di jam sibuk.
+        </div>
+      </section>
+
+      <section class="step" id="s9">
+        <div class="step-head"><span class="step-num">9</span><h2>Jalankan otomatis 24 jam</h2></div>
+        <p>Pilih salah satu cara supaya bot tetap jalan di background, dan otomatis menyala lagi kalau komputer di-restart.</p>
+
+        <div class="two-col">
+          <div class="option-card">
+            <div class="option-label">Opsi A &middot; Direkomendasikan</div>
+            <h3>NSSM &mdash; jadi Windows Service</h3>
+            <p class="desc">Bot jalan sebagai layanan Windows sungguhan, tetap aktif meski tidak ada yang login ke komputer. Paling andal untuk "server".</p>
+          </div>
+          <div class="option-card">
+            <div class="option-label">Opsi B &middot; Lebih sederhana</div>
+            <h3>PM2 + auto-login</h3>
+            <p class="desc">Lebih mudah disiapkan, tapi komputer harus otomatis login ke akun Windows saat menyala.</p>
+          </div>
+        </div>
+
+        <h3 style="font-size:17px; margin: 28px 0 8px;">Opsi A: pasang sebagai Windows Service dengan NSSM</h3>
+        <ol class="substeps">
+          <li>Unduh NSSM dari <a href="https://nssm.cc/download" target="_blank" rel="noopener">nssm.cc/download</a>, ekstrak, lalu salin <span class="path">win64\nssm.exe</span> ke <span class="path">C:\nssm\nssm.exe</span>.</li>
+          <li>Buka PowerShell <strong>sebagai Administrator</strong> (klik kanan &rarr; "Run as administrator").</li>
+          <li>Cari lokasi Node.js dengan <span class="mono">where node</span> (biasanya <span class="path">C:\Program Files\nodejs\node.exe</span>), lalu jalankan:</li>
+        </ol>
+        <pre class="code"><span class="tag">PowerShell (Admin)</span><button class="copy-btn" type="button">Salin</button><code>C:\nssm\nssm.exe install WAChatbot</code></pre>
+        <p>Jendela NSSM akan terbuka. Isi:</p>
+        <ul>
+          <li><strong>Path:</strong> <span class="path">C:\Program Files\nodejs\node.exe</span></li>
+          <li><strong>Startup directory:</strong> <span class="path">C:\Server\wa-chatbot</span></li>
+          <li><strong>Arguments:</strong> <span class="path">src\bot.js</span></li>
+        </ul>
+        <p>Klik tab <strong>I/O</strong>, arahkan Output dan Error ke file log (buat folder <span class="path">logs</span> dulu di dalam proyek), lalu klik <strong>Install service</strong>.</p>
+        <pre class="code"><span class="tag">PowerShell (Admin)</span><button class="copy-btn" type="button">Salin</button><code>mkdir C:\Server\wa-chatbot\logs
+C:\nssm\nssm.exe start WAChatbot</code></pre>
+        <p>Cek statusnya lewat <span class="mono">services.msc</span> &mdash; cari "WAChatbot", statusnya harus <strong>Running</strong>.</p>
+
+        <h3 style="font-size:17px; margin: 28px 0 8px;">Opsi B: PM2 (lebih sederhana)</h3>
+        <pre class="code"><span class="tag">PowerShell</span><button class="copy-btn" type="button">Salin</button><code>npm install -g pm2 pm2-windows-startup
+pm2-startup install
+cd C:\Server\wa-chatbot
+pm2 start src/bot.js --name wa-chatbot
+pm2 save</code></pre>
+        <div class="callout warn">
+          <strong>Wajib: aktifkan auto-login</strong>
+          Cara ini memerlukan Windows login otomatis saat komputer menyala (Task Scheduler PM2 berjalan
+          setelah ada sesi login). Aktifkan lewat <span class="mono">netplwiz</span> &rarr; uncheck
+          "Users must enter a password" &rarr; masukkan password akun Anda. Kalau ini terasa berisiko
+          untuk komputer Anda, pakai Opsi A saja.
+        </div>
+      </section>
+
+      <section class="step" id="s10">
+        <div class="step-head"><span class="step-num">10</span><h2>Perawatan rutin</h2></div>
+        <div class="card">
+          <h3>Melihat log / aktivitas bot</h3>
+          <pre class="code"><span class="tag">NSSM</span><button class="copy-btn" type="button">Salin</button><code>Get-Content C:\Server\wa-chatbot\logs\out.log -Wait -Tail 50</code></pre>
+          <pre class="code"><span class="tag">PM2</span><button class="copy-btn" type="button">Salin</button><code>pm2 logs wa-chatbot</code></pre>
+        </div>
+        <div class="card">
+          <h3>Restart bot (misalnya setelah ganti pengaturan <span class="mono">.env</span>)</h3>
+          <pre class="code"><span class="tag">NSSM</span><button class="copy-btn" type="button">Salin</button><code>C:\nssm\nssm.exe restart WAChatbot</code></pre>
+          <pre class="code"><span class="tag">PM2</span><button class="copy-btn" type="button">Salin</button><code>pm2 restart wa-chatbot</code></pre>
+        </div>
+        <div class="card">
+          <h3>Perbarui knowledge base setelah website berubah</h3>
+          <pre class="code no-tag"><code>cd C:\Server\wa-chatbot
+npm run crawl -- https://www.onederland.com.au</code></pre>
+          <p style="margin:0; font-size:13.5px; color:var(--text-muted);">Tidak perlu restart bot &mdash; file baru otomatis terbaca.</p>
+        </div>
+        <div class="card">
+          <h3>Logout WhatsApp / ganti nomor</h3>
+          <p style="margin:0; font-size:13.5px; color:var(--text-muted);">Hapus folder <span class="path">auth_session</span>, restart layanannya, lalu scan QR baru lewat log (untuk NSSM, hentikan service sementara dan jalankan <span class="mono">npm start</span> manual dulu untuk scan ulang).</p>
+        </div>
+      </section>
+
+      <section class="step" style="border-bottom:none;">
+        <div class="step-head"><h2 style="margin-left:0;">Checklist sebelum ditinggal</h2></div>
+        <ul class="checklist">
+          <li><input type="checkbox" /> Power plan komputer diatur "Never sleep"</li>
+          <li><input type="checkbox" /> <span class="mono">npm start</span> manual sudah berhasil scan QR &amp; membalas pesan tes</li>
+          <li><input type="checkbox" /> Bot terpasang sebagai service (NSSM) atau PM2 + auto-login, dan berstatus <strong>Running</strong></li>
+          <li><input type="checkbox" /> Sudah dicoba: matikan &amp; nyalakan ulang komputer, cek bot otomatis menyala lagi</li>
+          <li><input type="checkbox" /> Active hours Windows Update sudah diatur sesuai jam operasional</li>
+        </ul>
+      </section>
+
+    </main>
+  </div>
+
+  <footer>
+    Panduan ini menyertai proyek <span class="mono">wa-chatbot</span>. Lihat <span class="path">README.md</span> di dalam folder proyek untuk detail konfigurasi bot itu sendiri.
+  </footer>
+</div>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script>
+  document.querySelectorAll('.copy-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.parentElement.querySelector('code');
+      if (!code) return;
+      var text = code.textContent;
+      try {
+        navigator.clipboard.writeText(text).then(function () {
+          var original = btn.textContent;
+          btn.textContent = 'Tersalin';
+          setTimeout(function () { btn.textContent = original; }, 1500);
+        }).catch(function () {});
+      } catch (e) {}
+    });
+  });
+</script>

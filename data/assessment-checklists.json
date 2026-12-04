@@ -1,0 +1,373 @@
+{
+  "_catatan": "Checklist INITIAL ASSESSMENT per kategori visa — disusun berdasarkan Priority 2 dari dokumen feedback internal tim (2026-09-11), poin A ('Initial Assessment & Conversation Flow'): dokumen feedback HANYA memberi prinsip umum ('ikuti checklist initial assessment yang relevan per jenis visa sebelum menyimpulkan eligibility atau merekomendasikan consultation'), TANPA merinci isi checklist per jenis visa — jadi checklist di file ini disusun sendiri berdasarkan pengetahuan umum migrasi Australia (dikonfirmasi pendekatannya dengan pemilik bisnis 2026-09-14: 10 kategori luas, bukan 38 jenis visa individual seperti di visa-fees.json). Dipakai oleh formatAssessmentChecklistForPrompt() di src/answer.js — checklist ini TIDAK ditampilkan mentah ke pelanggan, hanya jadi panduan internal buat Claude supaya menggali info bertahap (1-2 pertanyaan per balasan, BUKAN sekaligus semua) sebelum menyimpulkan eligibility atau buru-buru menawarkan consultation. PENTING: kategori 'refusal-cancellation-overstay' dan 'tribunal-ministerial' di sini TERPISAH dari 'situationKey' (data/consultation-fees.json) yang dipakai untuk rekomendasi jenis konsultasi & harga — dua mekanisme ini saling melengkapi, bukan saling menggantikan.",
+  "_catatanWorkingVisaSop": "UPDATE 2026-11-24: tim GSM (General Skilled Migration)/Working Visa Team memberikan dokumen SOP resmi 'Working Visa Team - Customer Service Workflow' (18 halaman, diunggah user). Dokumen ini MENGGANTIKAN pendekatan 'checklist bebas disusun sendiri' untuk 2 kategori 'skilled-migration' & 'employer-sponsored' (cakupan 'Working Visa Team' versi SOP) dengan standar BAKU resmi tim: 11 pertanyaan initial assessment baku, daftar dokumen baku, kriteria umum, dan daftar wording yang DILARANG. Isi SOP disimpan di blok 'workingVisaSop' di bawah, dirujuk lewat flag 'sopEnforced: true' pada 2 kategori itu. PENTING, bug yang melatarbelakangi update ini (dilaporkan user 2026-11-24): bot MASIH mengajukan/menawarkan konsultasi SEBELUM initial assessment dilakukan sama sekali -- akar masalahnya checklist versi lama cuma INSTRUKSI PROMPT (Claude diminta 'gali dulu secara bertahap' tapi tidak ada PEMAKSAAN KODE yang benar2 mencegah dia menawarkan konsultasi di balasan pertama). Sesuai pola yang SUDAH TERBUKTI berulang di proyek ini (gate email+CV 2026-09-16/17): instruksi prompt saja TIDAK CUKUP untuk syarat alur yang benar2 wajib -- sekarang DIPAKSAKAN DI KODE lewat field baru 'workingVisaAssessmentAskedAt' di memory.js (lihat src/answer.js: sopAssessmentBlocked) -- konsultasi/jadwal/link booking TIDAK AKAN disiapkan ke prompt sama sekali (bukan cuma 'diinstruksikan supaya tidak') selama initial assessment belum pernah ditampilkan ATAU CV belum diterima.",
+  "workingVisaSop": {
+    "sourceDocument": "GSM Flow - WA Customer Service.pdf (Working Visa Team - Customer Service Workflow), diunggah user 2026-11-24",
+    "overallFlow": "Client Enquiry → General Information → Request CV/Supporting Documents → Initial Screening/Initial Assessment → Determine Next Step → Consultation if Required",
+    "paths": {
+      "A": "Client masih mencari informasi/belum siap consultation: beri general information → minta CV/resume → lakukan initial screening → kalau ada potential pathway & client butuh advice lanjut, baru arahkan ke consultation.",
+      "B": "Client sudah siap consultation/sudah onshore/sudah punya case tertentu: TETAP lakukan initial screening + minta dokumen dasar dulu → setelah informasi cukup, baru boleh diarahkan ke consultation.",
+      "C": "Client belum memenuhi general criteria berdasarkan info yang tersedia: JANGAN tawarkan consultation secara otomatis. Sampaikan dengan wording yang diizinkan (lihat wordingAlternatives), client boleh follow up lagi kalau kondisinya berubah atau sudah ada sponsor."
+    },
+    "standard": "Consultation sebaiknya dilakukan SETELAH informasi dan dokumen utama tersedia, supaya RMA bisa memahami background client sebelum memberikan advice. CS tetap perlu melakukan initial screening dan mengumpulkan informasi minimum sebelum consultation, jika memungkinkan.",
+    "whenCanGoStraightToConsultation": [
+      "Background information sudah cukup",
+      "Client sedang berada di Australia (onshore) dan memiliki kondisi visa yang membutuhkan advice lebih lanjut",
+      "Client memiliki case yang kompleks",
+      "Client memahami bahwa mereka membutuhkan professional migration advice",
+      "Dokumen utama untuk review sudah tersedia"
+    ],
+    "generalCriteria": [
+      "Usia maksimal 44 tahun saat pengajuan visa",
+      "Pendidikan minimal Diploma/Bachelor tergantung pekerjaan/occupation",
+      "Pengalaman kerja yang relevan dengan occupation yang dituju",
+      "Kemampuan Bahasa Inggris minimal level kompeten (ada hasil tes resmi: IELTS/PTE/TOEFL iBT, atau belum)",
+      "Ada employer yang bersedia menjadi sponsor untuk visa sponsor, jika diperlukan (termasuk untuk applicant di atas 40 tahun)"
+    ],
+    "generalInfoTemplateId": "Persyaratan umum untuk visa kerja Australia biasanya meliputi:\n• Usia maksimal 44 tahun saat pengajuan visa.\n• Pendidikan minimal Diploma atau Sarjana, tergantung pekerjaannya.\n• Pengalaman kerja yang relevan dengan pekerjaan yang dituju.\n• Kemampuan Bahasa Inggris minimal tingkat kompeten.\n• Perusahaan yang bersedia menjadi sponsor, untuk visa yang memerlukan sponsor.",
+    "generalInfoTemplateEn": "The general requirements for an Australian work visa usually include:\n• A maximum age of 44 at the time of application.\n• A relevant qualification (Diploma or Bachelor degree, depending on the occupation).\n• Work experience relevant to the intended occupation.\n• At least competent English.\n• An employer willing to sponsor you, for visas that require sponsorship.",
+    "initialAssessmentQuestions": [
+      "How old are you?",
+      "What is your latest education?",
+      "Have you taken an official English proficiency test?",
+      "Do you have any work experience? In what field, and for how long?",
+      "Where are you currently located (country/city, atau State & postcode kalau sedang di Australia)?",
+      "What visa do you currently hold (kalau sedang di Australia), atau pernah pegang visa Australia sebelumnya?",
+      "Do you have any relatives or partners in Australia?",
+      "Can you briefly explain your visa case/situation?",
+      "Have you previously travelled to any other countries? If so, please provide details.",
+      "Have you had any visa refusal, cancellation, or overstay in any country?",
+      "Have you secured an employer willing to sponsor you in Australia?"
+    ],
+    "requiredDocuments": [
+      "Passport",
+      "CV/Resume terbaru dengan detail pengalaman kerja dan kualifikasi pendidikan",
+      "Sertifikat pendidikan/akademik (ijazah)",
+      "Referensi kerja (kalau ada)",
+      "Salinan skill assessment (kalau ada)",
+      "Sertifikat hasil tes bahasa Inggris (IELTS/TOEFL iBT/PTE, kalau ada)",
+      "Semua visa grant letter Australia (kedatangan pertama maupun yang saat ini berlaku)",
+      "Semua visa refusal letter Australia (kalau ada)"
+    ],
+    "csMustNotDo": [
+      "Menyatakan client pasti eligible untuk visa tertentu",
+      "Menjamin visa akan granted/approved",
+      "Menentukan occupation client pasti sesuai ANZSCO tertentu",
+      "Memberikan detailed advice mengenai skill assessment",
+      "Menentukan migration pathway sebagai keputusan akhir",
+      "Menentukan skill assessing authority",
+      "Mengonfirmasi eligibility sponsor tanpa assessment yang sesuai",
+      "Memberikan migration advice yang seharusnya diberikan oleh RMA",
+      "Langsung mengarahkan client ke consultation tanpa initial screening apabila informasi dasar belum tersedia"
+    ],
+    "forbiddenWording": [
+      "tidak eligible",
+      "not eligible",
+      "tidak bisa assist",
+      "can't assist",
+      "cant assist",
+      "cannot assist",
+      "unable to assist",
+      "tidak bisa membantu anda",
+      "kami tidak bisa membantu"
+    ],
+    "wordingAlternatives": [
+      "Saat ini masih limited.",
+      "Berdasarkan informasi yang tersedia saat ini, belum memenuhi kriteria umum.",
+      "Pathway-nya mungkin membutuhkan studi atau sponsor.",
+      "Perlu pengalaman kerja terlebih dahulu."
+    ],
+    "_catatanV16": "UPDATE 2026-12-01 (v16): initialAssessmentQuestions lama campur Inggris & Indonesia dalam satu kalimat. Pesan initial assessment sekarang disusun OLEH KODE (bukan Claude) memakai dua daftar bersih di bawah, dipilih sesuai bahasa pelanggan. Kalau tim mengubah pertanyaan, ubah KEDUA daftar ini.",
+    "initialAssessmentQuestionsId": [
+      "Berapa usia kakak saat ini?",
+      "Apa pendidikan terakhir kakak?",
+      "Apakah kakak sudah pernah ikut tes resmi Bahasa Inggris (IELTS, PTE, atau TOEFL iBT)? Kalau sudah, berapa nilainya?",
+      "Apakah kakak punya pengalaman kerja? Di bidang apa dan sudah berapa lama?",
+      "Saat ini kakak tinggal di mana (negara dan kota, atau negara bagian dan kode pos kalau sedang di Australia)?",
+      "Kalau sedang di Australia, visa apa yang kakak pegang sekarang? Atau apakah pernah memegang visa Australia sebelumnya?",
+      "Apakah kakak punya keluarga atau pasangan di Australia?",
+      "Boleh diceritakan singkat situasi atau rencana visa kakak?",
+      "Apakah kakak pernah bepergian ke negara lain? Kalau pernah, ke mana saja?",
+      "Apakah kakak pernah mengalami penolakan visa, pembatalan visa, atau tinggal melebihi izin (overstay) di negara mana pun?",
+      "Apakah sudah ada perusahaan di Australia yang bersedia menjadi sponsor kakak?"
+    ],
+    "initialAssessmentQuestionsEn": [
+      "How old are you?",
+      "What is your highest level of education?",
+      "Have you taken an official English test (IELTS, PTE or TOEFL iBT)? If so, what was your score?",
+      "Do you have any work experience? In what field, and for how long?",
+      "Where are you currently living (country and city, or state and postcode if you are in Australia)?",
+      "If you are in Australia, what visa do you currently hold? Or have you held an Australian visa before?",
+      "Do you have any relatives or a partner in Australia?",
+      "Could you briefly describe your visa situation or plans?",
+      "Have you travelled to any other countries? If so, which ones?",
+      "Have you ever had a visa refused or cancelled, or overstayed a visa, in any country?",
+      "Do you have an employer in Australia willing to sponsor you?"
+    ]
+  },
+  "categories": {
+    "working-holiday": {
+      "name": "Working Holiday Visa (subclass 462/417)",
+      "keywords": [
+        "462",
+        "417",
+        "working holiday",
+        "work and holiday",
+        "visa kerja liburan"
+      ],
+      "checklist": [
+        "Usia saat ini (WHV punya batas usia, umumnya 18-30 atau 18-35 tergantung kewarganegaraan)",
+        "Kewarganegaraan (eligibility WHV berbeda-beda per negara, termasuk subclass mana yang berlaku)",
+        "Apakah ini permohonan WHV pertama, kedua, atau ketiga"
+      ]
+    },
+    "skilled-migration": {
+      "name": "Skilled Migration (General Skilled Migration / points-tested — subclass 189/190/491)",
+      "keywords": [
+        "189",
+        "190",
+        "491",
+        "skilled independent",
+        "skilled nominated",
+        "skilled work regional",
+        "general skilled migration",
+        "gsm",
+        "points test",
+        "points tested",
+        "skilled migration",
+        "visa skilled",
+        "visa berbasis poin"
+      ],
+      "checklist": [
+        "Usia saat ini (banyak jalur GSM punya batas usia, umumnya di bawah 45 tahun)",
+        "Pendidikan tertinggi & bidang studi",
+        "Pengalaman kerja relevan: occupation/jabatan dan sudah berapa tahun di bidang itu",
+        "Apakah occupation-nya ada di daftar skilled occupation list Australia & sudah/berencana melakukan skill assessment dari assessing authority terkait",
+        "Kemampuan bahasa Inggris: sudah ada skor tes (IELTS/PTE/dst) atau belum, kalau sudah berapa skornya",
+        "Untuk 190/491: apakah sudah ada rencana/tawaran state nomination atau sponsor keluarga di daerah regional",
+        "Alamat EMAIL pelanggan (WAJIB dikumpulkan untuk kategori ini sebelum konsultasi ditawarkan)",
+        "CV pelanggan dalam format PDF/Word (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
+      ],
+      "requiresCvAndEmail": true,
+      "sopEnforced": true
+    },
+    "employer-sponsored": {
+      "name": "Employer Sponsored (subclass 186/482/494)",
+      "keywords": [
+        "186",
+        "482",
+        "494",
+        "employer nomination",
+        "ens",
+        "skills in demand",
+        "temporary skill shortage",
+        "skilled employer sponsored",
+        "employer sponsored",
+        "disponsori perusahaan",
+        "sponsor kerja",
+        "tawaran kerja australia"
+      ],
+      "checklist": [
+        "Apakah sudah ada tawaran kerja/sponsor resmi dari perusahaan di Australia, atau masih mencari",
+        "Posisi/occupation yang ditawarkan, dan apakah occupation itu termasuk yang eligible untuk sponsorship",
+        "Sudah berapa lama pengalaman kerja di bidang/posisi terkait",
+        "Apakah occupation-nya butuh skill assessment dari assessing authority",
+        "Untuk 494 (regional): apakah lokasi kerja yang ditawarkan berada di area regional yang eligible",
+        "Alamat EMAIL pelanggan (WAJIB dikumpulkan untuk kategori ini sebelum konsultasi ditawarkan)",
+        "CV pelanggan dalam format PDF/Word (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
+      ],
+      "requiresCvAndEmail": true,
+      "sopEnforced": true
+    },
+    "partner-family": {
+      "name": "Partner & Family Visa (subclass 300/309/100/820/801/461/155/157/103/804/143/864/870/101/802/102/445)",
+      "keywords": [
+        "300",
+        "309",
+        "820",
+        "801",
+        "prospective marriage",
+        "partner visa",
+        "visa pasangan",
+        "visa partner",
+        "child visa",
+        "parent visa",
+        "visa orang tua",
+        "visa anak",
+        "family visa",
+        "visa keluarga",
+        "new zealand citizen family",
+        "sponsored parent",
+        "adoption visa",
+        "visa adopsi",
+        "resident return visa"
+      ],
+      "checklist": [
+        "Status hubungan saat ini (menikah/de facto/bertunangan) dan sudah berjalan sejak kapan",
+        "Apakah sudah tinggal bersama, dan bukti hubungan apa saja yang sudah ada (mis. dokumen bersama, foto, kesaksian)",
+        "Kewarganegaraan/status visa dari pihak sponsor (WN Australia, PR, atau eligible NZ citizen)",
+        "Rencana pengajuan dari dalam Australia (onshore) atau dari luar negeri (offshore)",
+        "Riwayat visa Australia sebelumnya — pernah ditolak/dibatalkan/overstay atau tidak",
+        "Untuk Parent/Child/Dependent visa: hubungan keluarga persisnya dan status visa/kewarganegaraan anak/orang tua yang mengajukan"
+      ]
+    },
+    "student": {
+      "name": "Student Visa (subclass 500)",
+      "keywords": [
+        "500",
+        "student visa",
+        "visa pelajar",
+        "visa student",
+        "kuliah di australia",
+        "sekolah di australia"
+      ],
+      "checklist": [
+        "Sudah punya Confirmation of Enrolment (CoE) dari institusi pendidikan di Australia atau belum",
+        "Jenjang & bidang studi yang akan diambil",
+        "Sudah menyiapkan bukti dana (genuine student requirement) atau belum",
+        "Riwayat visa Australia sebelumnya — pernah ditolak atau tidak",
+        "Apakah akan membawa dependent (pasangan/anak) dalam pengajuan ini"
+      ]
+    },
+    "visitor-tourist": {
+      "name": "Visitor / Tourist Visa (onshore & offshore)",
+      "keywords": [
+        "tourist visa",
+        "visitor visa",
+        "visa turis",
+        "visa wisata",
+        "visa kunjungan",
+        "liburan ke australia",
+        "visit australia"
+      ],
+      "checklist": [
+        "Tujuan kunjungan (liburan, mengunjungi keluarga, bisnis singkat, dst)",
+        "Rencana lama tinggal di Australia",
+        "Pengajuan dari dalam Australia (onshore, perpanjangan) atau dari luar negeri (offshore)",
+        "Riwayat visa Australia sebelumnya — pernah ditolak/overstay atau tidak"
+      ]
+    },
+    "citizenship": {
+      "name": "Citizenship (by Conferral / by Descent)",
+      "keywords": [
+        "citizenship",
+        "kewarganegaraan",
+        "jadi warga negara australia",
+        "conferral",
+        "by descent"
+      ],
+      "checklist": [
+        "Status saat ini: sudah Permanent Resident sejak kapan (untuk Conferral), atau orang tua WN Australia sejak kapan (untuk by Descent)",
+        "Sudah berapa lama total tinggal di Australia (residence requirement untuk Conferral)",
+        "Apakah ada catatan yang berpotensi memengaruhi character requirement — tanyakan dengan halus dan hati-hati, jangan terkesan menginterogasi"
+      ]
+    },
+    "refusal-cancellation-overstay": {
+      "name": "Visa Refusal / Cancellation / Overstay (kasus bermasalah)",
+      "keywords": [
+        "visa ditolak",
+        "visa refused",
+        "refusal",
+        "visa dibatalkan",
+        "cancellation",
+        "cancelled visa",
+        "overstay",
+        "kelebihan tinggal",
+        "visa expired",
+        "visa habis"
+      ],
+      "checklist": [
+        "Jenis visa yang ditolak/dibatalkan/overstay, dan subclass-nya kalau tahu",
+        "Tanggal keputusan (refusal/cancellation) atau tanggal visa berakhir (untuk overstay)",
+        "Alasan penolakan/pembatalan kalau sudah diketahui pelanggan",
+        "Apakah sudah menerima surat resmi dari Department of Home Affairs terkait ini, dan apakah masih dalam batas waktu untuk mengajukan banding/respons"
+      ],
+      "notes": "Kategori ini SERING beririsan dengan 'situationKey' (dari data/consultation-fees.json, dipakai untuk rekomendasi jenis konsultasi & harga) — keduanya boleh aktif bersamaan. Kasus di kategori ini berpotensi URGENT (lihat poin B di dokumen feedback, akan dikerjakan di Priority 3) — untuk saat ini cukup gali info dasar dulu secara wajar, JANGAN menyimpulkan bisa/tidak bisa ditangani sebelum info cukup."
+    },
+    "business-talent": {
+      "name": "Business & Talent Visa (subclass 858 — National Innovation/Global Talent/Distinguished Talent)",
+      "keywords": [
+        "858",
+        "national innovation visa",
+        "global talent",
+        "distinguished talent",
+        "business visa",
+        "visa bisnis",
+        "visa investor"
+      ],
+      "checklist": [
+        "Bidang keahlian/industri yang digeluti",
+        "Prestasi/rekam jejak yang relevan (penghargaan, publikasi, endorsement, posisi senior, dst)",
+        "Apakah sudah ada nominator atau endorsement body yang relevan"
+      ]
+    },
+    "tribunal-ministerial": {
+      "name": "Tribunal (ART/AAT) & Ministerial Intervention",
+      "keywords": [
+        "tribunal",
+        "aat",
+        "art",
+        "banding administratif",
+        "administrative review",
+        "ministerial intervention",
+        "intervensi menteri",
+        "fcc",
+        "hearing"
+      ],
+      "checklist": [
+        "Keputusan apa yang ingin dibanding atau diajukan intervensi menterinya",
+        "Tanggal keputusan diterima, dan apakah masih dalam batas waktu pengajuan banding (biasanya ada deadline ketat)",
+        "Apakah sudah pernah dibantu migration agent/pengacara lain sebelumnya untuk kasus ini"
+      ],
+      "notes": "Kasus di kategori ini SANGAT time-sensitive (batas waktu banding biasanya ketat) — kalau pelanggan menyebut tenggat waktu yang dekat, ini berpotensi URGENT (poin B, akan dikerjakan di Priority 3)."
+    },
+    "working-visa-general": {
+      "name": "Visa Kerja (jenis belum spesifik)",
+      "_catatan": "UPDATE 2026-12-01 (v16): kategori penampung untuk pelanggan yang bilang mau kerja di Australia TANPA menyebut jenis visa (mis. 'mau kerja', 'cari kerja di Australia'). Bug 2026-12-01 (kontak Salsabila): pesan 'mau kerja' tidak cocok kata kunci manapun, jadi SOP Working Visa Team (initial assessment + CV + email sebelum konsultasi) TIDAK jalan sama sekali dan bot langsung menawarkan booking. Aturan SOP-nya SAMA dengan Skilled/Employer Sponsored. Kategori ini sengaja diletakkan PALING AKHIR supaya kalau pesan menyebut jenis visa spesifik (189, 482, working holiday, dst), kategori spesifik itu yang menang.",
+      "keywords": [
+        "visa kerja",
+        "mau kerja",
+        "ingin kerja",
+        "pengen kerja",
+        "pingin kerja",
+        "pengin kerja",
+        "cari kerja",
+        "kerja di australia",
+        "kerja ke australia",
+        "bekerja di australia",
+        "bekerja ke australia",
+        "kerja di aussie",
+        "kerja di aus ",
+        "kerja di luar negeri",
+        "kerja luar negeri",
+        "kerja di perth",
+        "kerja di sydney",
+        "kerja di melbourne",
+        "lowongan kerja",
+        "loker australia",
+        "job offer",
+        "tawaran kerja",
+        "work visa",
+        "working visa",
+        "work in australia",
+        "working in australia",
+        "job in australia",
+        "jobs in australia",
+        "work permit",
+        "izin kerja",
+        "ijin kerja"
+      ],
+      "requiresCvAndEmail": true,
+      "sopEnforced": true,
+      "checklist": [
+        "Apakah sudah ada tawaran kerja/sponsor resmi dari perusahaan di Australia, atau masih mencari",
+        "Posisi/occupation yang ditawarkan, dan apakah occupation itu termasuk yang eligible untuk sponsorship",
+        "Sudah berapa lama pengalaman kerja di bidang/posisi terkait",
+        "Apakah occupation-nya butuh skill assessment dari assessing authority",
+        "Untuk 494 (regional): apakah lokasi kerja yang ditawarkan berada di area regional yang eligible",
+        "Alamat EMAIL pelanggan (WAJIB dikumpulkan untuk kategori ini sebelum konsultasi ditawarkan)",
+        "CV pelanggan dalam format PDF/Word (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
+      ]
+    }
+  }
+}

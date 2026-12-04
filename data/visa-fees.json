@@ -1,0 +1,274 @@
+{
+  "_catatan": "Biaya JASA PROFESIONAL (mengurus visa lengkap, dibayar ke ONEderland) DAN biaya RESMI PEMERINTAH (DHA fee/visa application charge, dibayar ke Department of Home Affairs Australia) per jenis visa — KEDUANYA berbeda dari `consultation-fees.json` (itu biaya KONSULTASI AWAL saja, jauh lebih kecil, lihat catatan di file itu). Tiga jenis biaya ini WAJIB tidak tertukar saat bot menjawab — lihat instruksi di src/answer.js. Sumber: halaman resmi ONEderland sendiri, https://onederland.com.au/id/tarif-agen-migrasi-resmi/, yang menyebutkan tarif ini berlaku per Juli 2026 dan SATU jadwal untuk seluruh agency (bukan beda-beda per RMA). Data di file ini diambil dari halaman itu lewat ekstraksi otomatis (WebFetch) pada 2026-09-11 — SUDAH DICOCOKKAN strukturnya lewat 2 kali ekstraksi terpisah dan konsisten, TAPI tetap disarankan pemilik bisnis mengecek sekilas beberapa baris untuk memastikan tidak ada salah baca sebelum dipakai produksi penuh (ada uang klien yang bergantung pada angka ini). DHA fee TIDAK BISA diambil otomatis dari immi.homeaffairs.gov.au (situs itu memakai kalkulator JavaScript interaktif, bukan teks statis — sudah dicek langsung, lihat README 5f) — jadi angka DHA fee di sini SEPENUHNYA bersumber dari halaman ONEderland ini, bukan dari crawl immi.homeaffairs.gov.au. DHA fee berubah tiap ~1 Juli — cek ulang halaman ini & update `verifiedAt` setiap tahun. Bot otomatis menambahkan peringatan 'perlu diverifikasi ulang' kalau verifiedAt sudah lebih dari 180 hari.",
+  "effectiveAsOf": "Juli 2026 (sesuai keterangan di halaman sumber)",
+  "verifiedAt": "2026-09-11",
+  "sourceUrl": "https://onederland.com.au/id/tarif-agen-migrasi-resmi/",
+  "visas": {
+    "189": {
+      "name": "Skilled Independent Visa (subclass 189)",
+      "keywords": ["189", "skilled independent"],
+      "professionalFeeText": "A$5.500–A$7.500 (GSM only) atau A$6.500–A$7.500 (dengan Skill Assessment), belum termasuk GST; reassessment A$750–A$1.500",
+      "dhaFeeText": "A$6.135 (belum termasuk GST)",
+      "notes": "Biaya profesional tergantung skema layanan (GSM saja vs GSM + skill assessment)."
+    },
+    "190": {
+      "name": "Skilled Nominated Visa (subclass 190)",
+      "keywords": ["190", "skilled nominated"],
+      "professionalFeeText": "A$5.500–A$7.500 (GSM only) atau A$6.500–A$7.500 (dengan Skill Assessment), belum termasuk GST; reassessment A$750–A$1.500",
+      "dhaFeeText": "A$6.140 (belum termasuk GST)",
+      "notes": "Biaya profesional tergantung skema layanan."
+    },
+    "491": {
+      "name": "Skilled Work Regional Visa (subclass 491)",
+      "keywords": ["491", "skilled work regional"],
+      "professionalFeeText": "A$5.500–A$7.500 (GSM only) atau A$6.500–A$7.500 (dengan Skill Assessment), belum termasuk GST; reassessment A$750–A$1.500",
+      "dhaFeeText": "A$6.140 (belum termasuk GST)",
+      "notes": "Biaya profesional tergantung skema layanan."
+    },
+    "191": {
+      "name": "Permanent Residence (Skilled Regional) Visa (subclass 191)",
+      "keywords": ["191", "permanent residence skilled regional", "pr regional"],
+      "professionalFeeText": "A$3.500–A$4.500, belum termasuk GST",
+      "dhaFeeText": "A$630 (jalur Regional Provisional) atau A$6.135 (jalur Hong Kong stream)",
+      "notes": "DHA fee beda tergantung jalur eligibility (Regional Provisional vs Hong Kong stream)."
+    },
+    "485": {
+      "name": "Temporary Graduate Visa (subclass 485)",
+      "keywords": ["485", "temporary graduate", "graduate visa"],
+      "professionalFeeText": "A$2.500–A$3.500 (pengajuan pertama) atau A$1.500–A$2.500 (pengajuan kedua, jalur Post Higher Education), belum termasuk GST",
+      "dhaFeeText": "A$5.750 (pertama) / A$2.265 (kedua, Post Higher Ed)",
+      "notes": "Berlaku untuk Post-Vocational maupun Post Higher Education stream."
+    },
+    "482": {
+      "name": "Skills In Demand Visa (subclass 482)",
+      "keywords": ["482", "skills in demand", "temporary skill shortage"],
+      "professionalFeeText": "A$2.500–A$6.500 tergantung cakupan layanan (nomination atau visa saja, s/d paket lengkap SBS+nomination+visa), belum termasuk GST",
+      "dhaFeeText": "A$4.015 (belum termasuk GST)",
+      "notes": "Sebutkan rentang, jelaskan bahwa cakupan layanan mempengaruhi harga pasti."
+    },
+    "186": {
+      "name": "Employer Nomination Scheme Visa (subclass 186)",
+      "keywords": ["186", "employer nomination scheme", "ens"],
+      "professionalFeeText": "A$3.000–A$8.500 tergantung cakupan layanan (nomination/visa saja s/d paket lengkap) dan stream (TRTS/Direct Entry), belum termasuk GST",
+      "dhaFeeText": "A$6.140 (belum termasuk GST)",
+      "notes": "Sebutkan rentang, jelaskan bahwa cakupan layanan & stream mempengaruhi harga pasti."
+    },
+    "494": {
+      "name": "Skilled Employer Sponsored Regional Visa (subclass 494)",
+      "keywords": ["494", "skilled employer sponsored regional"],
+      "professionalFeeText": "A$3.500–A$7.500 tergantung cakupan layanan, belum termasuk GST",
+      "dhaFeeText": "A$6.140 (belum termasuk GST)",
+      "notes": "Sebutkan rentang, jelaskan bahwa cakupan layanan mempengaruhi harga pasti."
+    },
+    "300": {
+      "name": "Prospective Marriage Visa (subclass 300)",
+      "keywords": ["300", "prospective marriage", "visa calon pasangan", "visa tunangan"],
+      "professionalFeeText": "A$3.500–A$4.000, belum termasuk GST",
+      "dhaFeeText": "A$11.710 (belum termasuk GST)",
+      "notes": null
+    },
+    "309-100": {
+      "name": "Partner Visa (apply overseas, subclass 309/100)",
+      "keywords": ["309", "100", "partner visa offshore", "partner visa luar negeri", "partner visa overseas"],
+      "professionalFeeText": "A$4.500–A$5.500, belum termasuk GST",
+      "dhaFeeText": "A$11.710 (belum termasuk GST)",
+      "notes": null
+    },
+    "820-801": {
+      "name": "Partner Visa (apply di Australia, subclass 820/801)",
+      "keywords": ["820", "801", "partner visa onshore", "partner visa di australia"],
+      "professionalFeeText": "A$4.500–A$5.500, belum termasuk GST",
+      "dhaFeeText": "A$11.710 (belum termasuk GST)",
+      "notes": null
+    },
+    "300-partner-package": {
+      "name": "Paket Prospective Marriage + Partner Visa",
+      "keywords": ["paket pernikahan dan partner", "paket prospective marriage partner"],
+      "professionalFeeText": "A$5.500–A$6.500, belum termasuk GST",
+      "dhaFeeText": "A$11.710 + A$1.955 (belum termasuk GST)",
+      "notes": "Paket dua tahap: prospective marriage lalu partner visa."
+    },
+    "461": {
+      "name": "New Zealand Citizen Family Relationship Visa (subclass 461)",
+      "keywords": ["461", "new zealand citizen family relationship"],
+      "professionalFeeText": "A$2.500–A$3.000, belum termasuk GST",
+      "dhaFeeText": "A$1.330 (belum termasuk GST)",
+      "notes": null
+    },
+    "155-157": {
+      "name": "Resident Return Visa (subclass 155/157)",
+      "keywords": ["155", "157", "resident return visa"],
+      "professionalFeeText": "A$1.500–A$2.500, belum termasuk GST",
+      "dhaFeeText": "A$1.475 (GST sudah termasuk untuk DHA fee ini)",
+      "notes": null
+    },
+    "103-804": {
+      "name": "Parent Visa (subclass 103/804)",
+      "keywords": ["103", "804", "parent visa"],
+      "professionalFeeText": "A$4.500–A$6.000, belum termasuk GST",
+      "dhaFeeText": "A$6.600 (pembayaran pertama) + A$2.065 (pembayaran kedua) — dua tahap",
+      "notes": "DHA fee dibayar 2 tahap (installment), bukan sekali bayar."
+    },
+    "143-864": {
+      "name": "Contributory Parent Visa (subclass 143/864)",
+      "keywords": ["143", "864", "contributory parent visa"],
+      "professionalFeeText": "A$4.500–A$6.000, belum termasuk GST",
+      "dhaFeeText": "A$6.300 (pembayaran pertama) + A$43.600 (pembayaran kedua) — dua tahap",
+      "notes": "DHA fee dibayar 2 tahap (installment), bukan sekali bayar — nominal jauh lebih besar dari Parent Visa biasa."
+    },
+    "870": {
+      "name": "Sponsored Parent (Temporary) Visa (subclass 870)",
+      "keywords": ["870", "sponsored parent temporary"],
+      "professionalFeeText": "A$4.000–A$5.000, belum termasuk GST",
+      "dhaFeeText": "A$420 (sponsorship) + A$1.515 (pembayaran pertama) + A$4.855 atau A$10.925 (pembayaran kedua, tergantung durasi tinggal yang dipilih)",
+      "notes": "Struktur biaya paling kompleks — sponsorship terpisah, lalu 2 tahap visa fee, nominal tahap kedua tergantung lama tinggal (3 atau 5 tahun)."
+    },
+    "101-802": {
+      "name": "Child Visa (subclass 101/802)",
+      "keywords": ["101", "802", "child visa"],
+      "professionalFeeText": "A$4.000–A$7.000, belum termasuk GST",
+      "dhaFeeText": "A$4.040 (belum termasuk GST)",
+      "notes": null
+    },
+    "102": {
+      "name": "Adoption Visa (subclass 102)",
+      "keywords": ["102", "adoption visa", "visa adopsi"],
+      "professionalFeeText": "A$4.000–A$7.000, belum termasuk GST",
+      "dhaFeeText": "A$4.040 (belum termasuk GST)",
+      "notes": null
+    },
+    "445": {
+      "name": "Dependent Child Visa (subclass 445)",
+      "keywords": ["445", "dependent child visa"],
+      "professionalFeeText": "A$4.000–A$7.000, belum termasuk GST",
+      "dhaFeeText": "A$4.040 (belum termasuk GST)",
+      "notes": null
+    },
+    "462-417": {
+      "name": "Work and Holiday Visa (subclass 462/417)",
+      "keywords": ["462", "417", "work and holiday", "working holiday"],
+      "professionalFeeText": "A$1.500, belum termasuk GST",
+      "dhaFeeText": "A$840 (belum termasuk GST)",
+      "notes": null
+    },
+    "tourist-onshore": {
+      "name": "Tourist Visa (pengajuan di Australia/onshore)",
+      "keywords": ["tourist visa onshore", "visitor visa onshore", "turis visa di australia"],
+      "professionalFeeText": "A$850–A$1.500, belum termasuk GST",
+      "dhaFeeText": "A$630 (belum termasuk GST)",
+      "notes": null
+    },
+    "tourist-offshore": {
+      "name": "Tourist Visa (pengajuan dari luar Australia/offshore)",
+      "keywords": ["tourist visa offshore", "visitor visa offshore", "turis visa dari luar negeri"],
+      "professionalFeeText": "A$850–A$1.500, belum termasuk GST",
+      "dhaFeeText": "A$250 (belum termasuk GST)",
+      "notes": null
+    },
+    "500": {
+      "name": "Student Visa (subclass 500)",
+      "keywords": ["500", "student visa", "visa pelajar"],
+      "professionalFeeText": "A$950–A$1.500, belum termasuk GST",
+      "dhaFeeText": "A$2.500 (belum termasuk GST)",
+      "notes": null
+    },
+    "art-fcc-mi": {
+      "name": "Kasus ART/FCC/MI (banding & intervensi menteri)",
+      "keywords": ["art", "aat", "fcc", "tribunal", "hearing"],
+      "professionalFeeText": "A$2.500 (hearing saja) s/d A$7.500–A$9.500 (paket lengkap: aplikasi+submission+hearing), belum termasuk GST",
+      "dhaFeeText": "A$3.727 (belum termasuk GST)",
+      "notes": "Ini biaya PROFESIONAL untuk kasus ART/tribunal — beda dari 'Australia Visa Refusal/Cancellation/Overstay' consultation fee di consultation-fees.json (itu cuma biaya KONSULTASI AWAL, bukan biaya urus kasus lengkap ini)."
+    },
+    "citizenship-conferral": {
+      "name": "Citizenship Application (by Conferral)",
+      "keywords": ["citizenship conferral", "kewarganegaraan konferral", "pengajuan kewarganegaraan"],
+      "professionalFeeText": "A$1.500–A$2.500 plus GST",
+      "dhaFeeText": "A$595",
+      "notes": null
+    },
+    "citizenship-descent": {
+      "name": "Citizenship Application (by Descent)",
+      "keywords": ["citizenship by descent", "kewarganegaraan keturunan"],
+      "professionalFeeText": "A$1.500–A$2.500 plus GST",
+      "dhaFeeText": "A$380",
+      "notes": null
+    },
+    "858": {
+      "name": "National Innovation Visa (subclass 858)",
+      "keywords": ["858", "national innovation visa", "global talent", "distinguished talent"],
+      "professionalFeeText": "A$8.000–A$10.000, belum termasuk GST",
+      "dhaFeeText": "A$6.235 (belum termasuk GST)",
+      "notes": "Berlaku untuk jalur Global Talent (EOI) maupun Distinguished Talent."
+    },
+    "408": {
+      "name": "Temporary Activity Visa (subclass 408)",
+      "keywords": ["408", "temporary activity visa"],
+      "professionalFeeText": "A$1.500–A$2.000, belum termasuk GST",
+      "dhaFeeText": "A$535 (belum termasuk GST)",
+      "notes": null
+    },
+    "bvb": {
+      "name": "Bridging Visa B (BVB)",
+      "keywords": ["bridging visa b", "bvb"],
+      "professionalFeeText": "A$150, belum termasuk GST",
+      "dhaFeeText": "A$575 (belum termasuk GST)",
+      "notes": null
+    },
+    "bve": {
+      "name": "Bridging Visa E (BVE)",
+      "keywords": ["bridging visa e", "bve"],
+      "professionalFeeText": "A$1.000–A$1.500, belum termasuk GST",
+      "dhaFeeText": null,
+      "notes": "Tidak ada nominal DHA fee spesifik disebutkan di sumber."
+    },
+    "407": {
+      "name": "Training Visa (subclass 407)",
+      "keywords": ["407", "training visa"],
+      "professionalFeeText": "A$4.000–A$5.000, belum termasuk GST",
+      "dhaFeeText": "A$535 (belum termasuk GST)",
+      "notes": null
+    },
+    "602": {
+      "name": "Medical Treatment Visa (subclass 602)",
+      "keywords": ["602", "medical treatment visa", "visa berobat"],
+      "professionalFeeText": "A$2.000–A$3.500 plus GST (bervariasi tergantung kompleksitas)",
+      "dhaFeeText": "A$480",
+      "notes": null
+    },
+    "skill-assessment": {
+      "name": "Skill Assessment",
+      "keywords": ["skill assessment", "penilaian keterampilan", "jrp"],
+      "professionalFeeText": "A$1.500–A$4.000 tergantung paket (JRP per langkah, JRP paket langkah 1-4, atau assessment lain), belum termasuk GST",
+      "dhaFeeText": null,
+      "notes": "Ini biaya ke badan penilai keterampilan (assessing authority), BUKAN ke Department of Home Affairs — tidak ada DHA fee terpisah untuk skill assessment saja."
+    },
+    "ministerial-intervention": {
+      "name": "Ministerial Intervention Application",
+      "keywords": ["ministerial intervention", "intervensi menteri"],
+      "professionalFeeText": "A$5.500–A$7.500 plus GST (bervariasi tergantung kompleksitas)",
+      "dhaFeeText": "Tidak dipungut biaya (free) oleh pemerintah",
+      "notes": "Ini biaya PROFESIONAL untuk mengajukan Ministerial Intervention — beda dari 'Ministerial Intervention' consultation fee di consultation-fees.json (itu cuma biaya KONSULTASI AWAL)."
+    },
+    "cancellation-refusal-overstay-handling": {
+      "name": "Penanganan Visa Cancellation, Refusal, dan Overstay (kasus lengkap)",
+      "keywords": ["urus visa ditolak", "urus visa dibatalkan", "urus overstay", "handling refusal", "handling cancellation"],
+      "professionalFeeText": "A$5.000–A$9.500 plus GST (bervariasi tergantung kompleksitas kasus)",
+      "dhaFeeText": "Hubungi tim kami untuk rincian (bervariasi per kasus)",
+      "notes": "Ini biaya PROFESIONAL untuk menangani kasus refusal/cancellation/overstay secara PENUH — beda dari 'Australia Visa Refusal/Cancellation/Overstay' consultation fee di consultation-fees.json (itu cuma biaya KONSULTASI AWAL untuk evaluasi kasus, belum termasuk penanganan penuh)."
+    },
+    "foi": {
+      "name": "Freedom of Information (FOI) Request",
+      "keywords": ["foi", "freedom of information", "permintaan dokumen imigrasi"],
+      "professionalFeeText": "A$500–A$1.000, belum termasuk GST",
+      "dhaFeeText": "Tidak dipungut biaya (free) oleh pemerintah",
+      "notes": null
+    },
+    "withdrawal": {
+      "name": "Withdrawal/Cancellation of Application (permintaan klien sendiri)",
+      "keywords": ["cabut aplikasi", "batalkan aplikasi visa", "withdrawal aplikasi"],
+      "professionalFeeText": "A$1.500–A$2.500, belum termasuk GST",
+      "dhaFeeText": null,
+      "notes": null
+    }
+  }
+}

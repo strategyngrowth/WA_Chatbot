@@ -1,0 +1,53 @@
+{
+  "_catatan": "Harga konsultasi per RMA per jenis kasus, dalam AUD. Sumber: diberikan langsung oleh pemilik bisnis (bukan hasil crawl website). Berta Mikhael belum diberi daftar harga terpisah — disamakan dengan Flavia/Abrar/Nicholas atas konfirmasi pemilik bisnis. Nicholas Kish MEMANG HANYA melayani 2 jenis konsultasi (general & refusal) — dikonfirmasi pemilik bisnis (2026-09-07), bukan data yang belum lengkap. Jangan tambahkan jenis lain untuk Nicholas Kish di sini. DICOCOKKAN 2026-09-11 dengan halaman resmi https://onederland.com.au/id/tarif-agen-migrasi-resmi/ (rentang 'Consultation Fees' di halaman itu: $150–$300 / $200–$350 / $300–$450 per kategori) — angka di file ini SUDAH KONSISTEN dengan rentang tersebut (150/200/300 = ujung bawah/tarif RMA reguler, 300/350/450 = ujung atas/tarif Indah Melindasari). Kalau tim internal masih menemukan 'consultation fee salah' di testing berikutnya, kemungkinan besar itu sebenarnya soal BIAYA JASA PROFESIONAL (lihat data/visa-fees.json, kategori terpisah yang jauh lebih besar dan sebelumnya belum ada di bot sama sekali) yang tertukar dengan biaya konsultasi ini — bukan data di file ini yang salah.",
+  "modes": [
+    "Online Consultation",
+    "Phone Consultation (Australia Only)",
+    "Face to Face Meeting (Perth Only)"
+  ],
+  "consultationTypes": [
+    {
+      "key": "general",
+      "name": "General Visa Consultation",
+      "description": "Konsultasi visa umum — cocok untuk pertanyaan awal soal jenis visa apa pun, belum ada masalah khusus.",
+      "keywords": ["general", "konsultasi umum", "konsultasi awal", "tanya-tanya visa"]
+    },
+    {
+      "key": "refusal",
+      "name": "Australia Visa Refusal",
+      "description": "Khusus untuk visa yang PERNAH DITOLAK (refused) — evaluasi kasus dan opsi selanjutnya.",
+      "keywords": ["ditolak", "refused", "refusal", "penolakan", "visa ditolak", "visa saya ditolak", "denied"]
+    },
+    {
+      "key": "cancellation",
+      "name": "Australia Visa Cancellation",
+      "description": "Khusus untuk visa yang DIBATALKAN (cancelled) oleh pemerintah Australia.",
+      "keywords": ["dibatalkan", "cancel", "cancellation", "pembatalan", "visa dibatalkan", "visa saya dibatalkan"]
+    },
+    {
+      "key": "overstay",
+      "name": "Australia Visa Overstay",
+      "description": "Khusus untuk kasus OVERSTAY (melebihi masa izin tinggal) di Australia.",
+      "keywords": ["overstay", "kelebihan tinggal", "visa habis", "melebihi izin tinggal", "telat pulang"]
+    },
+    {
+      "key": "art",
+      "name": "Administrative Review Tribunal",
+      "description": "Untuk kasus yang perlu diajukan banding administratif (ART/AAT) atas keputusan visa.",
+      "keywords": ["tribunal", "art", "aat", "banding administratif", "administrative review"]
+    },
+    {
+      "key": "ministerial",
+      "name": "Ministerial Intervention",
+      "description": "Untuk kasus yang sudah mentok di semua jalur lain dan perlu intervensi Menteri Imigrasi Australia — biasanya kasus paling kompleks.",
+      "keywords": ["menteri", "ministerial", "intervensi menteri", "ministerial intervention"]
+    }
+  ],
+  "feesByRma": {
+    "Flavia McDonald": { "general": 150, "refusal": 200, "cancellation": 200, "overstay": 200, "art": 300, "ministerial": 300 },
+    "Abrar Ali Khan Mohammed": { "general": 150, "refusal": 200, "cancellation": 200, "overstay": 200, "art": 300, "ministerial": 300 },
+    "Nicholas Kish": { "general": 150, "refusal": 200 },
+    "Berta Mikhael": { "general": 150, "refusal": 200, "cancellation": 200, "overstay": 200, "art": 300, "ministerial": 300 },
+    "Indah Melindasari": { "general": 300, "refusal": 350, "cancellation": 350, "overstay": 350, "art": 450, "ministerial": 450 }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "_catatan": "Kriteria screening CV per kategori di bawah ('categories') masih sebagian disusun sendiri (BUKAN dari dokumen resmi tim) berdasarkan pengetahuan umum syarat visa kerja/skilled migration Australia -- SUDAH DIPERKUAT 2026-11-24 dengan 3 contoh CV nyata yang menurut tim GSM memang 'eligible untuk lanjut ke sesi konsultasi' (lihat 'referenceExampleNotes' per kategori di bawah, dan '_catatanEligibilityKonsultasi'). Kalau ke depan tim mengirim contoh tambahan, ringkas polanya (BUKAN tempel CV mentah -- itu data pribadi klien) dengan format seperti referenceExampleNotes yang sudah ada.",
+  "_catatanSop": "UPDATE 2026-11-24: 'officialGeneralCriteria' di bawah ini BERBEDA dari 'categories[...].criteria' di atas -- 'officialGeneralCriteria' diambil LANGSUNG dari SOP resmi tim GSM/Working Visa Team ('workingVisaSop' di data/assessment-checklists.json, sama persis, JANGAN dibiarkan tidak sinkron kalau SOP itu direvisi di masa depan), jadi ini SUMBER KEBENARAN UTAMA untuk kriteria umum TERTULIS. 'categories[...].criteria' tetap dipakai sebagai detail TAMBAHAN per kategori (occupation list, in-field experience, dst) yang TIDAK disebutkan di SOP umum -- keduanya digabung di prompt lewat formatCriteriaForPrompt() di src/cv-screening.js.",
+  "_catatanEligibilityKonsultasi": "PENTING (dari 3 contoh CV nyata yang dikonfirmasi tim GSM 2026-11-24): 'eligible' di sini artinya 'eligible untuk LANJUT KE SESI KONSULTASI' (bukan eligible visa granted -- itu tetap keputusan RMA), dan tujuannya supaya lead yang masuk ke konsultasi adalah yang punya peluang bagus agar visa-nya granted. Dari 3 contoh nyata (chef/cook, arsitek yang sedang membangun pengalaman hospitality lokal, lulusan sarjana pertanian dari universitas Australia), TIDAK SATU PUN CV mencantumkan tanggal lahir/usia eksplisit, dan latar belakang pendidikan bervariasi (ada yang Diploma vokasi, ada yang Bachelor). Jadi dalam praktiknya tim TIDAK menolak CV hanya karena usia tidak diketahui atau karena pendidikan 'cuma' Diploma -- penilaian real tim lebih ke KECOCOKAN OCCUPATION + KUALITAS & RELEVANSI pengalaman kerja (riwayat jelas, progresif, sesuai bidang) + kualifikasi pendukung yang relevan (sertifikat/gelar yang match) + sinyal kesiapan (CV rapi & terorganisir, referensi yang bisa dihubungi, sudah available/sedang membangun pengalaman lokal Australia). Kriteria usia/pendidikan formal di 'officialGeneralCriteria' TETAP dipakai sebagai panduan SOP resmi, TAPI JANGAN otomatis men-skor CV sebagai 'tidak eligible untuk konsultasi' hanya karena satu poin itu tidak diketahui/tidak terpenuhi sempurna -- lihat instruksi tambahan di prompt screenCv() (src/cv-screening.js) yang mengarahkan penilaian holistik ini.",
+  "officialGeneralCriteria": [
+    "Usia maksimal 44 tahun saat pengajuan visa",
+    "Pendidikan minimal Diploma/Bachelor tergantung pekerjaan/occupation",
+    "Pengalaman kerja yang relevan dengan occupation yang dituju",
+    "Kemampuan Bahasa Inggris minimal level kompeten (ada hasil tes resmi: IELTS/PTE/TOEFL iBT, atau belum)",
+    "Ada employer yang bersedia menjadi sponsor untuk visa sponsor, jika diperlukan (termasuk untuk applicant di atas 40 tahun)"
+  ],
+  "categories": {
+    "skilled-migration": {
+      "name": "Skilled Migration (189/190/491)",
+      "criteria": [
+        "Pekerjaan/jabatan di CV kemungkinan termasuk dalam salah satu occupation list resmi (MLTSSL/STSOL/ROL) -- kalau tidak yakin occupation-nya termasuk, tetap anggap MUNGKIN sesuai (bukan otomatis tidak sesuai), karena daftar ini banyak dan sering berubah.",
+        "Pengalaman kerja relevan minimal sekitar 2-3 tahun penuh waktu di bidang yang sama dengan occupation yang dituju (in-field experience) -- semakin lama semakin kuat.",
+        "Pendidikan formal yang relevan dengan bidang pekerjaan (diploma/sarjana/lebih tinggi di bidang terkait) -- occupation tertentu bisa juga lewat jalur pengalaman kerja tanpa gelar formal, jadi ini bukan syarat mutlak.",
+        "Indikasi usia di bawah 45 tahun kalau tersedia di CV (poin usia penting untuk points test skilled migration) -- kalau tidak ada info usia di CV, jangan otomatis dianggap tidak memenuhi, cukup catat sebagai belum diketahui.",
+        "Indikasi kemampuan bahasa Inggris (skor IELTS/PTE/TOEFL, atau pengalaman kerja/pendidikan di negara berbahasa Inggris) kalau disebutkan di CV."
+      ],
+      "referenceExampleNotes": [
+        "Kandidat dengan gelar S1 bidang sains terapan (contoh: Agricultural Science/Ilmu Pertanian) dari UNIVERSITAS DI AUSTRALIA SENDIRI (bukan cuma dari luar negeri), skor IELTS tinggi (8.0), DAN sudah punya beberapa pengalaman kerja casual/intern yang LANGSUNG relevan dengan bidang gelarnya di Australia (contoh: laboratory technician bidang agrikultur, nursery hand, intern plant breeding) sekaligus beberapa pengalaman kerja umum lain (hospitality/retail) -- tim nilai KUAT untuk jalur skilled migration karena kombinasi gelar relevan + pengalaman lokal Australia yang langsung nyambung ke occupation + bahasa Inggris sangat baik + referensi profesional (supervisor lab, profesor universitas) yang bisa dihubungi.",
+        "Kandidat dengan gelar S1 di bidang teknis/profesional (contoh: Arsitektur) dari universitas luar negeri DENGAN beberapa tahun pengalaman kerja profesional penuh di bidang itu di negara asal, yang SAAT INI sedang membangun pengalaman kerja lokal Australia di bidang lain (hospitality/F&B) sambil melanjutkan studi vokasi terkait konstruksi -- tim tetap nilai profil ini MENJANJIKAN untuk digali lebih lanjut (bukan otomatis ditolak karena pengalaman terbaru tidak match gelar), karena ada dasar kualifikasi formal yang kuat + pola aktif membangun pengalaman & kualifikasi tambahan di Australia. Catatan: profil campuran seperti ini perlu digali lebih dalam saat initial assessment (occupation mana yang akan dituju), bukan buru-buru dinilai 'eligible'/'tidak eligible' dari CV saja."
+      ]
+    },
+    "employer-sponsored": {
+      "name": "Employer Sponsored (186/482/494)",
+      "criteria": [
+        "Pengalaman kerja relevan dengan posisi yang biasanya disponsori (skilled occupation), idealnya minimal 2-3 tahun di bidang terkait.",
+        "Kualifikasi/sertifikasi yang relevan dengan posisi tersebut.",
+        "CV menunjukkan riwayat kerja yang cukup stabil/jelas (tidak banyak gap kosong yang tidak dijelaskan) -- ini nilai plus untuk proses sponsor, tapi bukan syarat mutlak penolakan.",
+        "Catatan penting: kategori ini SANGAT bergantung pada apakah ada employer di Australia yang bersedia mensponsori -- CV yang kuat tetap tidak cukup tanpa employer sponsor, jadi screening ini HANYA menilai KESIAPAN PROFIL kandidat, bukan kepastian dapat sponsor."
+      ],
+      "referenceExampleNotes": [
+        "Kandidat dengan beberapa tahun pengalaman progresif di bidang Cook/Chef (beberapa posisi berurutan dengan tanggung jawab meningkat, mis. commis chef -> chef de partie, solo/all-rounder chef di venue lain, pernah pegang multi-section kitchen saat high-volume service), DIDUKUNG kualifikasi vokasi yang relevan (Diploma/Certificate di bidang perhotelan/kitchen management, sertifikat food handling/RSA), PLUS sudah lulus semacam tes/assessment keterampilan memasak dari pihak ketiga, dan siap mulai segera -- tim nilai KUAT untuk jalur employer-sponsored (TSS/482 dkk untuk occupation Cook), karena occupation ini jelas termasuk daftar yang biasa disponsori, pengalaman relevan cukup, dan kandidat sudah 'siap pakai' (riwayat kerja berurutan tanpa gap besar, referensi dari atasan langsung yang bisa dihubungi).",
+        "Lihat juga catatan referensi arsitek+hospitality di kategori skilled-migration di atas -- profil campuran seperti itu relevan juga untuk employer-sponsored kalau yang dituju ternyata occupation hospitality (F&B/barista/bartender), bukan arsitek; initial assessment yang menentukan arah mana yang lebih cocok, bukan screening CV otomatis ini."
+      ]
+    }
+  }
+}

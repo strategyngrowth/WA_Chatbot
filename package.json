@@ -1,0 +1,28 @@
+{
+  "name": "wa-chatbot",
+  "version": "1.0.0",
+  "description": "Chatbot WhatsApp auto-reply berbasis knowledge base website (Baileys + Claude)",
+  "type": "module",
+  "main": "src/bot.js",
+  "scripts": {
+    "crawl": "node src/crawler.js",
+    "start": "node src/main.js",
+    "acuity:list": "node src/list-acuity-calendars.js",
+    "drive:auth": "node src/get-google-refresh-token.js",
+    "dashboard:sync": "node src/dashboard-backfill.js",
+    "patch:baileys": "node scripts/patch-baileys.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.123.0",
+    "@whiskeysockets/baileys": "^6.7.9",
+    "cheerio": "^1.2.0",
+    "dotenv": "^16.4.5",
+    "googleapis": "^144.0.0",
+    "mammoth": "^1.8.0",
+    "node-cache": "^5.1.2",
+    "pdfjs-dist": "^6.3.289",
+    "pino": "^9.5.0",
+    "qrcode-terminal": "^0.12.0",
+    "pg": "^8.13.1"
+  }
+}
