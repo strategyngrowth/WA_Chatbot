@@ -39,6 +39,8 @@ import {
   getActiveTicketForJid,
   getActiveTicketsByConsultantJid,
   closeCaseTicketByJid,
+  getPendingTicketClosureNotifications,
+  markTicketClosureNotificationSent,
 } from "./dashboard-sync.js";
 
 const require = createRequire(import.meta.url);
@@ -54,6 +56,11 @@ const {
 
 let consecutiveFailures = 0;
 let loggedVersionInfo = false;
+let caseClosurePollInterval = null;
+let caseClosurePollInProgress = false;
+
+const CLIENT_CASE_CLOSED_MESSAGE =
+  "Terima kasih, penanganan kasus Anda oleh case manager telah selesai. Chatbot kami siap membantu Anda kembali jika ada pertanyaan lain 🙏";
 
 async function resolveWaVersion() {
   const forced = (process.env.WA_VERSION || "")
@@ -251,6 +258,57 @@ const COMPLEX_CASE_RULES = [
       "intervensi menteri",
     ],
   },
+  {
+    reason: "KEYWORD_COMPLEX:visa-status-legal-risk",
+    category: "visa-status-legal-risk",
+    keywords: [
+      "visa saya sudah expired",
+      "visa saya sudah kedaluwarsa",
+      "visa saya sudah habis masa berlaku",
+      "visa saya sudah tidak berlaku",
+      "my visa has expired",
+      "my visa expired",
+      "saya unlawful di australia",
+      "i am unlawful in australia",
+      "saya harus keluar australia",
+      "saya diminta keluar australia",
+      "surat deportasi",
+      "removal notice",
+      "deportation notice",
+      "ditahan imigrasi",
+      "tahanan imigrasi",
+      "immigration detention",
+      "no further stay",
+      "kondisi 8503",
+      "condition 8503",
+      "melanggar kondisi visa",
+      "melanggar syarat visa",
+      "breached my visa conditions",
+      "breached a visa condition",
+      "bekerja tanpa izin",
+      "worked without permission",
+      "criminal charge",
+      "didakwa pidana",
+      "gagal character test",
+      "failed the character test",
+      "informasi palsu di aplikasi visa",
+      "dokumen palsu untuk visa",
+      "false information in my visa application",
+      "fake documents in my visa application",
+      "pasangan saya menarik sponsor visa",
+      "pasangan saya menarik sponsorship",
+      "my partner withdrew sponsorship",
+      "hubungan saya berakhir saat visa partner",
+      "my relationship ended while my partner visa",
+      "kekerasan dalam rumah tangga dan visa",
+      "family violence and my visa",
+      "bridging visa saya sudah expired",
+      "bridging visa saya ditolak",
+      "my bridging visa expired",
+      "my bridging visa was refused",
+      "bridging visa saya tidak berlaku",
+    ],
+  },
 ];
 
 function detectComplexCase(rawText) {
@@ -291,16 +349,25 @@ async function forwardClientActivityToConsultant(sock, activeTicket, clientJid, 
     return;
   }
 
-  const clientLabel = pushName ? `${pushName} (${clientJid})` : clientJid;
+  const { name: savedName, phone: savedPhone } = getContactContext(clientJid);
+  const clientName = pushName || savedName || "Tidak diketahui";
+  const clientNumber =
+    savedPhone ||
+    (/@(s\.whatsapp\.net|c\.us)$/.test(clientJid) ? clientJid.split("@")[0] : null);
+  const caseSummary = activeTicket.case_summary?.trim();
+  const latestActivity = String(payloadSummary || "").trim();
+  const hasSeparateLatestActivity =
+    caseSummary && latestActivity && !caseSummary.includes(latestActivity);
   const lines = [
-    `📩 *Penerusan Tiket ${activeTicket.ticket_code}* (${activeTicket.status})`,
-    `• *Klien:* ${clientLabel}`,
-    activeTicket.visa_category ? `• *Kategori:* ${activeTicket.visa_category}` : null,
-    `• *Pesan/Aktivitas:*`,
-    payloadSummary,
+    `📩 *Tiket ${activeTicket.ticket_code}*`,
+    `• *Nama klien:* ${clientName}`,
+    `• *Nomor klien:* ${clientNumber ? `+${clientNumber}` : "Belum diketahui"}`,
+    `• *JID chat:* ${clientJid}`,
+    `• *Detail inquiry / ringkasan keluhan:*`,
+    caseSummary || latestActivity || "Belum tersedia.",
+    hasSeparateLatestActivity ? `• *Inquiry/aktivitas terbaru:*\n${latestActivity}` : null,
     ``,
-    `Balas langsung ke chat klien *${clientJid}*. Untuk menutup tiket & kembalikan ke bot:`,
-    `/done ${clientJid}`,
+    `Setelah kasus selesai, ubah status tiket menjadi CLOSED melalui menu Tiket di dashboard internal. Jangan kirim /done ke chat klien; bot akan mengirim pesan penutup setelah tiket ditutup.`,
   ].filter((line) => line !== null);
 
   try {
@@ -316,9 +383,9 @@ async function forwardClientActivityToConsultant(sock, activeTicket, clientJid, 
   }
 }
 
-async function closeTicketAndReturnToBot(sock, activeTicket, senderJid) {
+async function closeTicketAndReturnToBot(sock, activeTicket, senderJid, actorJid = senderJid) {
   const clientJid = activeTicket.contact_jid;
-  const closedTicket = await closeCaseTicketByJid(clientJid, `Closed via WA by ${senderJid}`, senderJid);
+  const closedTicket = await closeCaseTicketByJid(clientJid, `Closed via WA by ${actorJid}`, actorJid);
 
   if (!closedTicket) {
     await sock.sendMessage(senderJid, {
@@ -331,17 +398,60 @@ async function closeTicketAndReturnToBot(sock, activeTicket, senderJid) {
     text: `✅ Tiket *${closedTicket.ticket_code}* untuk klien *${clientJid}* telah ditutup (*CLOSED*). Percakapan klien dikembalikan ke mode *BOT*.`,
   });
 
-  try {
-    await sock.sendMessage(clientJid, {
-      text: `Terima kasih, sesi konsultasi untuk tiket *${closedTicket.ticket_code}* telah selesai. Asisten bot kami siap membantu Anda kembali ya 🙏`,
-    });
-  } catch (err) {
-    logger.warn(`[tiket] Gagal mengirim notifikasi penutupan ke klien ${clientJid}:`, err);
-  }
-
   logger.log(
     `[tiket-close] Tiket ${closedTicket.ticket_code} (${clientJid}) ditutup oleh ${senderJid} -> mode BOT.`
   );
+}
+
+async function processPendingCaseClosureNotifications(sock) {
+  if (caseClosurePollInProgress) return;
+  caseClosurePollInProgress = true;
+
+  try {
+    const notifications = await getPendingTicketClosureNotifications();
+    for (const notification of notifications) {
+      try {
+        await sock.sendMessage(notification.contact_jid, {
+          text: CLIENT_CASE_CLOSED_MESSAGE,
+        });
+        const markedSent = await markTicketClosureNotificationSent(notification.id);
+        if (!markedSent) {
+          logger.warn(
+            `[tiket-close-notify] Notifikasi penutupan tiket ${notification.ticket_code} terkirim tetapi status antrean tidak berubah.`
+          );
+          continue;
+        }
+        logger.log(
+          `[tiket-close-notify] Pesan penutup untuk tiket ${notification.ticket_code} dikirim ke ${notification.contact_jid}.`
+        );
+      } catch (err) {
+        logger.error(
+          `[tiket-close-notify] Gagal mengirim pesan penutup tiket ${notification.ticket_code} ke ${notification.contact_jid}:`,
+          err
+        );
+      }
+    }
+  } catch (err) {
+    logger.error("[tiket-close-notify] Gagal memproses antrean notifikasi penutupan tiket:", err);
+  } finally {
+    caseClosurePollInProgress = false;
+  }
+}
+
+function startCaseClosureNotificationPolling(sock) {
+  if (caseClosurePollInterval) return;
+  void processPendingCaseClosureNotifications(sock);
+  caseClosurePollInterval = setInterval(
+    () => void processPendingCaseClosureNotifications(sock),
+    5000
+  );
+  caseClosurePollInterval.unref?.();
+}
+
+function stopCaseClosureNotificationPolling() {
+  if (!caseClosurePollInterval) return;
+  clearInterval(caseClosurePollInterval);
+  caseClosurePollInterval = null;
 }
 
 async function findActiveTicketsForConsultant(consultantJid) {
@@ -352,24 +462,25 @@ async function findActiveTicketsForConsultant(consultantJid) {
   return [];
 }
 
-async function handleConsultantTicketCommand(sock, senderJid, rawText) {
+async function handleConsultantTicketCommand(sock, senderJid, rawText, senderPhoneJid = null) {
   const trimmed = (rawText || "").trim();
   const match = trimmed.match(/^\/(?:done|close|close-ticket)(?:\s+(\S+))?$/i);
   if (!match) return false;
 
-  const specifiedClientJid = match[1] ? match[1].trim() : null;
-  let targetClientJid = specifiedClientJid;
+  const consultantJid = senderPhoneJid || senderJid;
+  const specifiedTicketCode = match[1] ? match[1].trim() : null;
+  let activeTicket = null;
 
-  if (!targetClientJid) {
-    const assignedTickets = await findActiveTicketsForConsultant(senderJid);
+  const assignedTickets = await findActiveTicketsForConsultant(consultantJid);
+  if (!specifiedTicketCode) {
     if (assignedTickets.length === 1) {
-      targetClientJid = assignedTickets[0].contact_jid;
+      activeTicket = assignedTickets[0];
     } else if (assignedTickets.length > 1) {
       const listText = assignedTickets
         .map((t) => `• ${t.ticket_code} → ${t.contact_jid}`)
         .join("\n");
       await sock.sendMessage(senderJid, {
-        text: `Terdapat lebih dari 1 tiket aktif untuk Anda. Gunakan /done <jid_klien>:\n${listText}`,
+        text: `Terdapat lebih dari 1 tiket aktif untuk Anda. Gunakan /done <kode_tiket>:\n${listText}`,
       });
       return true;
     } else {
@@ -378,25 +489,32 @@ async function handleConsultantTicketCommand(sock, senderJid, rawText) {
       });
       return true;
     }
+  } else {
+    activeTicket =
+      assignedTickets.find(
+        (ticket) => ticket.ticket_code?.toLowerCase() === specifiedTicketCode.toLowerCase()
+      ) || null;
   }
 
-  const activeTicket = await getActiveTicketForJid(targetClientJid);
   if (!activeTicket || !["OPEN", "ASSIGNED"].includes(activeTicket.status)) {
     await sock.sendMessage(senderJid, {
-      text: `Tidak ada tiket aktif untuk klien ${targetClientJid}.`,
+      text: specifiedTicketCode
+        ? `Tidak ada tiket aktif dengan kode ${specifiedTicketCode} yang ditugaskan ke akun Anda.`
+        : "Tidak ada tiket aktif yang ditugaskan ke akun Anda saat ini.",
     });
     return true;
   }
 
   const assignedJid = activeTicket.assigned_consultant_jid;
-  if (assignedJid && assignedJid !== senderJid) {
+  const senderJids = new Set([senderJid, senderPhoneJid].filter(Boolean));
+  if (assignedJid && !senderJids.has(assignedJid)) {
     await sock.sendMessage(senderJid, {
-      text: `Tiket ${activeTicket.ticket_code} ditugaskan ke konsultan lain (${assignedJid}).`,
+      text: `Tiket ${activeTicket.ticket_code} ditugaskan ke case manager lain (${assignedJid}).`,
     });
     return true;
   }
 
-  await closeTicketAndReturnToBot(sock, activeTicket, senderJid);
+  await closeTicketAndReturnToBot(sock, activeTicket, senderJid, consultantJid);
   return true;
 }
 
@@ -423,7 +541,7 @@ async function processCombinedMessage(sock, jid, combinedText, pushName) {
       `[tiket-complex] Terdeteksi kasus kompleks dari ${jid} (${complexResult.reason}, kategori=${complexResult.category}) pada pesan terbaru saja.`
     );
     // Hubungkan ke fungsi pembuat tiket di src/dashboard-sync.js (status awal 'OPEN'/'ASSIGNED',
-    // set conversation_mode kontak ke 'ASSIGNED_CONSULTANT', lalu teruskan ke konsultan).
+    // set conversation_mode kontak ke 'ASSIGNED_CONSULTANT', lalu teruskan ke case manager).
   }
 
   try {
@@ -476,6 +594,16 @@ async function processCombinedMessage(sock, jid, combinedText, pushName) {
     if (answerResult?.suppressedByTicket || !answerResult?.text) {
       await sock.sendPresenceUpdate("paused", jid);
       return;
+    }
+
+    if (answerResult.ticketOpened) {
+      await forwardClientActivityToConsultant(
+        sock,
+        answerResult.ticketOpened,
+        jid,
+        pushName,
+        formatRelevantClientPayload(combinedText)
+      );
     }
 
     const reply = answerResult.text;
@@ -847,6 +975,7 @@ async function startBot() {
 
     if (connection === "close") {
       stopHeartbeat();
+      stopCaseClosureNotificationPolling();
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
       consecutiveFailures += 1;
@@ -872,6 +1001,7 @@ async function startBot() {
       consecutiveFailures = 0;
       logger.log("✅ Terhubung ke WhatsApp. Bot siap membalas pesan otomatis.");
       startHeartbeat(logger);
+      startCaseClosureNotificationPolling(sock);
     }
   });
 
@@ -906,7 +1036,7 @@ async function handleIncomingMessage(sock, msg) {
     msg.message?.extendedTextMessage?.text ||
     "";
   if (plainText.trim().startsWith("/")) {
-    const handledCmd = await handleConsultantTicketCommand(sock, jid, plainText);
+    const handledCmd = await handleConsultantTicketCommand(sock, jid, plainText, realPhoneJid);
     if (handledCmd) return;
   }
 

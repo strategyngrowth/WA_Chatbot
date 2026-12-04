@@ -200,10 +200,41 @@ export async function closeDashboardSync() {
 // ===========================================================================
 
 const DEFAULT_CONSULTANT = {
-  id: "nicholas-kish",
-  name: "Nicholas Kish",
+  id: "dinda-widasuari",
+  name: "Dinda Widasuari",
   jid: "6282247436202@s.whatsapp.net",
 };
+
+let closureNotificationsTableReady = null;
+
+async function ensureClosureNotificationsTable(db) {
+  if (!closureNotificationsTableReady) {
+    closureNotificationsTableReady = db
+      .query(
+        `CREATE TABLE IF NOT EXISTS public.case_ticket_closure_notifications (
+          id BIGSERIAL PRIMARY KEY,
+          ticket_id BIGINT NOT NULL,
+          ticket_code TEXT NOT NULL,
+          contact_jid TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          sent_at TIMESTAMPTZ,
+          cancelled_at TIMESTAMPTZ
+        )`
+      )
+      .then(() =>
+        db.query(
+          `CREATE INDEX IF NOT EXISTS idx_case_ticket_closure_notifications_pending
+           ON public.case_ticket_closure_notifications (id)
+           WHERE sent_at IS NULL AND cancelled_at IS NULL`
+        )
+      )
+      .catch((err) => {
+        closureNotificationsTableReady = null;
+        throw err;
+      });
+  }
+  return closureNotificationsTableReady;
+}
 
 export function resolveConsultantForCase({ visaCategory = null, complexityReason = null } = {}) {
   void visaCategory;
@@ -298,9 +329,40 @@ export async function getActiveTicketsByConsultantJid(consultantJid) {
     );
     return rows;
   } catch (err) {
-    console.error(`[dashboard-sync] Gagal mengambil tiket aktif konsultan ${consultantJid}:`, err.message);
+    console.error(`[dashboard-sync] Gagal mengambil tiket aktif case manager ${consultantJid}:`, err.message);
     return [];
   }
+}
+
+export async function getPendingTicketClosureNotifications(limit = 10) {
+  const db = getPool();
+  if (!db) return [];
+  await ensureClosureNotificationsTable(db);
+  const { rows } = await db.query(
+    `SELECT id, ticket_id, ticket_code, contact_jid
+     FROM public.case_ticket_closure_notifications
+     WHERE sent_at IS NULL
+       AND cancelled_at IS NULL
+     ORDER BY id ASC
+     LIMIT $1`,
+    [limit]
+  );
+  return rows;
+}
+
+export async function markTicketClosureNotificationSent(notificationId) {
+  const db = getPool();
+  if (!db) return false;
+  await ensureClosureNotificationsTable(db);
+  const result = await db.query(
+    `UPDATE public.case_ticket_closure_notifications
+     SET sent_at = now()
+     WHERE id = $1
+       AND sent_at IS NULL
+       AND cancelled_at IS NULL`,
+    [notificationId]
+  );
+  return result.rowCount > 0;
 }
 
 export async function createCaseTicketForJid({
@@ -357,8 +419,8 @@ export async function createCaseTicketForJid({
          opened_at,
          updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8 IS NOT NULL THEN now() ELSE NULL END, $9, $10, now(), now())
-       RETURNING id, ticket_code, contact_jid, status, assigned_consultant_id, assigned_consultant_name, assigned_consultant_jid, assigned_at, opened_at`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8::text IS NOT NULL THEN now() ELSE NULL END, $9, $10, now(), now())
+       RETURNING id, ticket_code, contact_jid, visa_category, status, assigned_consultant_id, assigned_consultant_name, assigned_consultant_jid, case_summary, assigned_at, opened_at`,
       [
         ticketCode,
         contactJid,
@@ -395,13 +457,14 @@ export async function createCaseTicketForJid({
 
 export async function closeCaseTicketByJid(
   contactJid,
-  resolutionNote = "Closed by consultant",
-  closedBy = "consultant"
+  resolutionNote = "Closed by case manager",
+  closedBy = "case_manager"
 ) {
   const db = getPool();
   if (!db || !contactJid) return null;
 
   await ensureTable(db);
+  await ensureClosureNotificationsTable(db);
 
   await db.query("BEGIN");
   try {
@@ -417,6 +480,14 @@ export async function closeCaseTicketByJid(
        RETURNING id, ticket_code, contact_jid, status, assigned_consultant_jid, closed_at, closed_by`,
       [contactJid, resolutionNote, closedBy]
     );
+
+    if (rows[0]) {
+      await db.query(
+        `INSERT INTO public.case_ticket_closure_notifications (ticket_id, ticket_code, contact_jid)
+         VALUES ($1, $2, $3)`,
+        [rows[0].id, rows[0].ticket_code, rows[0].contact_jid]
+      );
+    }
 
     await db.query(
       `UPDATE public.bot_contacts
