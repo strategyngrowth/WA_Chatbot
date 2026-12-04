@@ -202,7 +202,7 @@ export async function closeDashboardSync() {
 const DEFAULT_CONSULTANT = {
   id: "nicholas-kish",
   name: "Nicholas Kish",
-  jid: "628814831840@s.whatsapp.net",
+  jid: "6282247436202@s.whatsapp.net",
 };
 
 export function resolveConsultantForCase({ visaCategory = null, complexityReason = null } = {}) {
