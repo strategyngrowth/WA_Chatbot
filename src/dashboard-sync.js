@@ -324,7 +324,7 @@ export async function createCaseTicketForJid({
 
   const consultant = resolveConsultantForCase({ visaCategory, complexityReason });
   const hasConsultant = Boolean(consultant?.jid || consultant?.id);
-  const initialStatus = hasConsultant ? "ASSIGNED" : "OPEN";
+  const initialStatus = "OPEN";
   const initialMode = hasConsultant ? "ASSIGNED_CONSULTANT" : "TICKET_OPEN";
 
   const ticketCode = `TKT-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
@@ -357,7 +357,7 @@ export async function createCaseTicketForJid({
          opened_at,
          updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $5 = 'ASSIGNED' THEN now() ELSE NULL END, $9, $10, now(), now())
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8 IS NOT NULL THEN now() ELSE NULL END, $9, $10, now(), now())
        RETURNING id, ticket_code, contact_jid, status, assigned_consultant_id, assigned_consultant_name, assigned_consultant_jid, assigned_at, opened_at`,
       [
         ticketCode,
