@@ -399,7 +399,11 @@ export function detectComplexCase(userMessage = "", { visaCategory = null, fallb
     };
   }
 
-  if (visaCategory === "refusal-cancellation-overstay" && lower.trim().length > 15) {
+  if (
+    visaCategory === "refusal-cancellation-overstay" &&
+    detectVisaCategory(userMessage) === "refusal-cancellation-overstay" &&
+    lower.trim().length > 15
+  ) {
     return {
       isComplex: true,
       reason: "HIGH_RISK_CATEGORY:refusal-cancellation-overstay",
@@ -416,13 +420,9 @@ export function detectComplexCase(userMessage = "", { visaCategory = null, fallb
   return { isComplex: false, reason: null };
 }
 
-function buildShortCaseSummary(history = [], currentMessage = "", visaCategoryLabel = null) {
-  const recent = (history || [])
-    .slice(-6)
-    .map((m) => `${m.role === "user" ? "User" : "Bot"}: ${m.content}`)
-    .join(" | ");
+export function buildShortCaseSummary(currentMessage = "", visaCategoryLabel = null) {
   const header = visaCategoryLabel ? `[Kategori: ${visaCategoryLabel}] ` : "";
-  return `${header}${recent ? `${recent} | ` : ""}User: ${currentMessage}`.slice(0, 1500);
+  return `${header}User: ${String(currentMessage || "").trim()}`.slice(0, 1500);
 }
 
 function formatAssessmentChecklistForPrompt(categoryKey, hasStrongerIntent, gateStatus) {
@@ -1018,6 +1018,9 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     setContactVisaCategory(contact.jid, visaCategory);
   }
   const categoryDef = visaCategory ? ASSESSMENT_CHECKLISTS.categories?.[visaCategory] : null;
+  const currentMessageCategory = detectedFromMessage
+    ? ASSESSMENT_CHECKLISTS.categories?.[detectedFromMessage]
+    : null;
 
   // 2. Deteksi apakah kasus terlalu rumit -> open ticket ke case manager
   const complexity = detectComplexCase(userMessage, {
@@ -1032,7 +1035,7 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       insightlyLeadId: contact.insightlyLeadId || null,
       visaCategory,
       complexityReason: complexity.reason,
-      caseSummary: buildShortCaseSummary(history, userMessage, categoryDef?.name),
+      caseSummary: buildShortCaseSummary(userMessage, currentMessageCategory?.name),
     });
 
     const ticketCode = ticket?.ticket_code || "TICKET-BARU";
