@@ -297,6 +297,54 @@ const COMPLEX_CASE_KEYWORDS = [
   "masalah hukum",
   "kasus rumit",
   "kasus kompleks",
+  "visa saya sudah expired",
+  "visa saya sudah kedaluwarsa",
+  "visa saya sudah habis masa berlaku",
+  "visa saya sudah tidak berlaku",
+  "my visa has expired",
+  "my visa expired",
+  "saya unlawful di australia",
+  "i am unlawful in australia",
+  "saya harus keluar australia",
+  "saya diminta keluar australia",
+  "surat deportasi",
+  "removal notice",
+  "deportation notice",
+  "ditahan imigrasi",
+  "tahanan imigrasi",
+  "immigration detention",
+  "no further stay",
+  "kondisi 8503",
+  "condition 8503",
+  "melanggar kondisi visa",
+  "melanggar syarat visa",
+  "breached my visa conditions",
+  "breached a visa condition",
+  "bekerja tanpa izin",
+  "worked without permission",
+  "criminal charge",
+  "didakwa pidana",
+  "gagal character test",
+  "failed the character test",
+  "informasi palsu di aplikasi visa",
+  "dokumen palsu untuk visa",
+  "false information in my visa application",
+  "fake documents in my visa application",
+  "pasangan saya menarik sponsor visa",
+  "pasangan saya menarik sponsorship",
+  "my partner withdrew sponsorship",
+  "hubungan saya berakhir saat visa partner",
+  "my relationship ended while my partner visa",
+  "kekerasan dalam rumah tangga dan visa",
+  "family violence and my visa",
+  "bridging visa saya sudah expired",
+  "bridging visa saya ditolak",
+  "my bridging visa expired",
+  "my bridging visa was refused",
+  "bridging visa saya tidak berlaku",
+  "bicara dengan case manager",
+  "hubungi case manager",
+  "minta case manager",
   "bicara dengan konsultan",
   "hubungi konsultan",
   "bicara dengan manusia",
@@ -304,9 +352,41 @@ const COMPLEX_CASE_KEYWORDS = [
   "admin manusia",
 ];
 
+const IMMIGRATION_SCOPE_PATTERN =
+  /\b(?:visa|immigration|immigrant|imigrasi|imigran|migrasi|migration|registered migration agent|migration consultant|konsultan visa|konsultan imigrasi|visa consultant|case manager|subclass|home affairs|dha|sponsor(?:ship)? visa|partner visa|student visa|visitor visa|bridging visa|skilled migration|employer sponsored|working holiday)\b/i;
+const SERVICE_SCOPE_PATTERN =
+  /\b(?:cv|resume|onederland|konsultasi|consultation|booking|book|appointment|jadwal|biaya konsultasi|consultation fee|layanan kami|jasa kami|jasa visa|our services|your services|services do you offer|what services|visa services)\b/i;
+const OUT_OF_SCOPE_TOPIC_PATTERN =
+  /\b(?:flight|airfare|hotel|accommodation|pesawat|tiket pesawat|booking hotel|hotel booking|pesan tiket|pemesanan tiket|pemesanan hotel|ticket booking|(?:book|booking|reserve|purchase|buy|pesan).{0,30}\b(?:tickets?|tiket)\b|lowongan kerja|cari kerja|mencari kerja|mencari pekerjaan|cari lowongan|looking for jobs?|job vacancy|job search|recruitment|rekrutmen|tax(?:ation)?|tax advice|tax return|pajak|lawyer|attorney|pengacara|legal|law\b|hukum|contract|court|lawsuit|civil dispute|programming|coding|software development|technical support|marketing|sales|commercial|website development|business plan|curhat|obrolan umum|small talk|my favorite|what do you think about me|how are you|how.s your day|what.s up)\b/i;
+const SIMPLE_GREETING_PATTERN =
+  /^(?:(?:halo|hai|hi|hello|good morning|good afternoon|good evening|selamat (?:pagi|siang|sore|malam)|assalamualaikum|makasih|terima kasih|thanks|thank you|oke|ok|sip|iya|ya)[\s!.,🙏😊]*)+$/i;
+const FOLLOW_UP_PATTERN =
+  /\b(?:it|that|this|they|them|those|these|how much|how long|what about|and|also|berapa|biayanya|syaratnya|prosesnya|terus|kalau|bagaimana|jadi|selanjutnya)\b/i;
+
+export function isOutOfScopeRequest(userMessage = "", history = []) {
+  const message = String(userMessage || "").trim();
+  if (!message || SIMPLE_GREETING_PATTERN.test(message)) return false;
+  if (OUT_OF_SCOPE_TOPIC_PATTERN.test(message) && !IMMIGRATION_SCOPE_PATTERN.test(message)) {
+    return true;
+  }
+  if (IMMIGRATION_SCOPE_PATTERN.test(message) || SERVICE_SCOPE_PATTERN.test(message)) return false;
+
+  const recentHistory = (history || []).slice(-6);
+  const previousServiceContext = recentHistory.some(
+    (entry) =>
+      entry.role === "user" &&
+      (IMMIGRATION_SCOPE_PATTERN.test(entry.content || "") ||
+        SERVICE_SCOPE_PATTERN.test(entry.content || ""))
+  );
+  const isContextualFollowUp =
+    message.length <= 100 && FOLLOW_UP_PATTERN.test(message);
+
+  return !(previousServiceContext && isContextualFollowUp);
+}
+
 /**
  * Deteksi apakah kasus pelanggan terlalu rumit sehingga perlu di-open ticket
- * dan dialihkan ke konsultan.
+ * dan dialihkan ke case manager.
  */
 export function detectComplexCase(userMessage = "", { visaCategory = null, fallbackCount = 0 } = {}) {
   const lower = String(userMessage || "").toLowerCase();
@@ -861,7 +941,7 @@ async function maybeGenerateInsightlyLead(contact, visaCategoryLabel, cvScreenin
  */
 export async function generateAnswer(userMessage, history = [], contact = {}, extra = {}) {
   // 1. Jika ada tiket aktif di DB/kontak, jangan balas otomatis dengan AI
-  //    (hanya konsultan yang di-assign yang menangani selama tiket aktif).
+  //    (hanya case manager yang di-assign yang menangani selama tiket aktif).
   if (contact.jid) {
     const activeTicket = await getActiveTicketForJid(contact.jid);
     if (
@@ -874,6 +954,17 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
         ticket: activeTicket,
       };
     }
+  }
+
+  if (!extra.cvScreening && isOutOfScopeRequest(userMessage, history)) {
+    const customerLang = detectLanguage([userMessage]);
+    return {
+      text:
+        customerLang === "en"
+          ? "Sorry, this is not a service offered by ONEderland Consulting and is outside our scope. If you have any questions about our visa or immigration services, I'm happy to help."
+          : "Maaf ya kak, hal tersebut bukan layanan yang dimiliki oleh ONEderland Consulting dan berada di luar kuasa kami. Kalau ada pertanyaan seputar layanan visa atau imigrasi yang kami tangani, boleh banget disampaikan di sini ya 😊",
+      suppressedByTicket: false,
+    };
   }
 
   const relevant = retrieveRelevantChunks(userMessage, 5);
@@ -928,7 +1019,7 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
   }
   const categoryDef = visaCategory ? ASSESSMENT_CHECKLISTS.categories?.[visaCategory] : null;
 
-  // 2. Deteksi apakah kasus terlalu rumit -> open ticket ke konsultan
+  // 2. Deteksi apakah kasus terlalu rumit -> open ticket ke case manager
   const complexity = detectComplexCase(userMessage, {
     visaCategory,
     fallbackCount: extra.fallbackCount || 0,
@@ -948,8 +1039,8 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     return {
       text:
         customerLang === "en"
-          ? `Thank you for sharing your situation. Because your case involves complex details, I have opened ticket *${ticketCode}* and routed it to our consultant. Only your assigned consultant will handle this thread until it is resolved, after which assistant mode will resume automatically.`
-          : `Terima kasih sudah menjelaskan situasinya ya. Karena kasus ini cukup kompleks, saya sudah buatkan tiket *${ticketCode}* dan meneruskannya ke konsultan kami. Selama tiket aktif, penanganan dilakukan oleh konsultan yang ditugaskan, dan setelah selesai akan dialihkan kembali ke asisten bot.`,
+          ? `Thank you for sharing your situation. Because your case involves complex details, I have opened ticket *${ticketCode}* and routed it to our case manager. Only your assigned case manager will handle this thread until it is resolved, after which assistant mode will resume automatically.`
+          : `Terima kasih sudah menjelaskan situasinya ya. Karena kasus ini cukup kompleks, saya sudah buatkan tiket *${ticketCode}* dan meneruskannya ke case manager kami. Selama tiket aktif, penanganan dilakukan oleh case manager yang ditugaskan, dan setelah selesai akan dialihkan kembali ke asisten bot.`,
       ticketOpened: ticket,
     };
   }

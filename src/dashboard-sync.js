@@ -260,6 +260,7 @@ export async function getActiveTicketForJid(contactJid) {
          t.id,
          t.ticket_code,
          t.contact_jid,
+         c.phone AS contact_phone,
          t.visa_category,
          t.status,
          t.assigned_consultant_id,
@@ -312,6 +313,7 @@ export async function getActiveTicketsByConsultantJid(consultantJid) {
          t.id,
          t.ticket_code,
          t.contact_jid,
+         c.phone AS contact_phone,
          t.visa_category,
          t.status,
          t.assigned_consultant_id,
@@ -322,6 +324,8 @@ export async function getActiveTicketsByConsultantJid(consultantJid) {
          t.case_summary,
          t.opened_at
        FROM public.case_tickets t
+       LEFT JOIN public.bot_contacts c
+         ON c.jid = t.contact_jid
        WHERE t.assigned_consultant_jid = $1
          AND t.status IN ('OPEN', 'ASSIGNED')
        ORDER BY t.opened_at DESC`,
@@ -455,13 +459,13 @@ export async function createCaseTicketForJid({
   }
 }
 
-export async function closeCaseTicketByJid(
-  contactJid,
+export async function closeCaseTicketByTicketId(
+  ticketId,
   resolutionNote = "Closed by case manager",
   closedBy = "case_manager"
 ) {
   const db = getPool();
-  if (!db || !contactJid) return null;
+  if (!db || !ticketId) return null;
 
   await ensureTable(db);
   await ensureClosureNotificationsTable(db);
@@ -475,10 +479,10 @@ export async function closeCaseTicketByJid(
            closed_by = COALESCE(closed_by, $3),
            updated_at = now(),
            resolution_note = COALESCE(resolution_note, $2)
-       WHERE contact_jid = $1
+       WHERE id = $1
          AND status IN ('OPEN', 'ASSIGNED')
        RETURNING id, ticket_code, contact_jid, status, assigned_consultant_jid, closed_at, closed_by`,
-      [contactJid, resolutionNote, closedBy]
+      [ticketId, resolutionNote, closedBy]
     );
 
     if (rows[0]) {
@@ -487,22 +491,33 @@ export async function closeCaseTicketByJid(
          VALUES ($1, $2, $3)`,
         [rows[0].id, rows[0].ticket_code, rows[0].contact_jid]
       );
-    }
 
-    await db.query(
-      `UPDATE public.bot_contacts
-       SET conversation_mode = 'BOT',
-           active_ticket_id = NULL,
-           synced_at = now()
-       WHERE jid = $1`,
-      [contactJid]
-    );
+      await db.query(
+        `UPDATE public.bot_contacts
+         SET conversation_mode = 'BOT',
+             active_ticket_id = NULL,
+             synced_at = now()
+         WHERE jid = $1
+           AND (active_ticket_id = $2 OR active_ticket_id IS NULL)`,
+        [rows[0].contact_jid, rows[0].id]
+      );
+    }
 
     await db.query("COMMIT");
     return rows[0] || null;
   } catch (err) {
     await db.query("ROLLBACK");
-    console.error(`[dashboard-sync] Gagal menutup tiket untuk ${contactJid}:`, err.message);
+    console.error(`[dashboard-sync] Gagal menutup tiket ${ticketId}:`, err.message);
     throw err;
   }
+}
+
+export async function closeCaseTicketByJid(
+  contactJid,
+  resolutionNote = "Closed by case manager",
+  closedBy = "case_manager"
+) {
+  const activeTicket = await getActiveTicketForJid(contactJid);
+  if (!activeTicket) return null;
+  return closeCaseTicketByTicketId(activeTicket.id, resolutionNote, closedBy);
 }

@@ -38,7 +38,7 @@ import { uploadDocumentToDrive, isDriveConfigured } from "./drive.js";
 import {
   getActiveTicketForJid,
   getActiveTicketsByConsultantJid,
-  closeCaseTicketByJid,
+  closeCaseTicketByTicketId,
   getPendingTicketClosureNotifications,
   markTicketClosureNotificationSent,
 } from "./dashboard-sync.js";
@@ -354,6 +354,10 @@ async function forwardClientActivityToConsultant(sock, activeTicket, clientJid, 
   const clientNumber =
     savedPhone ||
     (/@(s\.whatsapp\.net|c\.us)$/.test(clientJid) ? clientJid.split("@")[0] : null);
+  const clientNumberDigits = normalizePhoneDigits(clientNumber);
+  const clientWhatsAppLink = clientNumberDigits
+    ? `https://wa.me/${clientNumberDigits}`
+    : null;
   const caseSummary = activeTicket.case_summary?.trim();
   const latestActivity = String(payloadSummary || "").trim();
   const hasSeparateLatestActivity =
@@ -361,13 +365,14 @@ async function forwardClientActivityToConsultant(sock, activeTicket, clientJid, 
   const lines = [
     `📩 *Tiket ${activeTicket.ticket_code}*`,
     `• *Nama klien:* ${clientName}`,
-    `• *Nomor klien:* ${clientNumber ? `+${clientNumber}` : "Belum diketahui"}`,
+    `• *Nomor klien:* ${clientNumberDigits ? `+${clientNumberDigits}` : "Belum diketahui"}`,
+    clientWhatsAppLink ? `• *Buka chat klien:* ${clientWhatsAppLink}` : null,
     `• *JID chat:* ${clientJid}`,
     `• *Detail inquiry / ringkasan keluhan:*`,
     caseSummary || latestActivity || "Belum tersedia.",
     hasSeparateLatestActivity ? `• *Inquiry/aktivitas terbaru:*\n${latestActivity}` : null,
     ``,
-    `Setelah kasus selesai, ubah status tiket menjadi CLOSED melalui menu Tiket di dashboard internal. Jangan kirim /done ke chat klien; bot akan mengirim pesan penutup setelah tiket ditutup.`,
+    `Untuk menutup tiket ini, kirim */done ${activeTicket.ticket_code}* di chat klien dari perangkat yang terhubung ke nomor bot. Bot akan menutup tiket ini dan mengirim notifikasi penutupan ke klien.`,
   ].filter((line) => line !== null);
 
   try {
@@ -385,7 +390,11 @@ async function forwardClientActivityToConsultant(sock, activeTicket, clientJid, 
 
 async function closeTicketAndReturnToBot(sock, activeTicket, senderJid, actorJid = senderJid) {
   const clientJid = activeTicket.contact_jid;
-  const closedTicket = await closeCaseTicketByJid(clientJid, `Closed via WA by ${actorJid}`, actorJid);
+  const closedTicket = await closeCaseTicketByTicketId(
+    activeTicket.id,
+    `Closed via WA by ${actorJid}`,
+    actorJid
+  );
 
   if (!closedTicket) {
     await sock.sendMessage(senderJid, {
@@ -462,17 +471,71 @@ async function findActiveTicketsForConsultant(consultantJid) {
   return [];
 }
 
+function normalizePhoneDigits(value) {
+  let digits = String(value || "").replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
+  return digits;
+}
+
 async function handleConsultantTicketCommand(sock, senderJid, rawText, senderPhoneJid = null) {
   const trimmed = (rawText || "").trim();
-  const match = trimmed.match(/^\/(?:done|close|close-ticket)(?:\s+(\S+))?$/i);
-  if (!match) return false;
+  const commandMatch = trimmed.match(/^\/(?:done|close|close-ticket)\b(?:\s+(.+))?$/i);
+  const closurePhraseMatch = trimmed.match(/\b(?:case|kasus)\s+sudah\s+selesai\b/i);
+  if (!commandMatch && !closurePhraseMatch) return false;
 
   const consultantJid = senderPhoneJid || senderJid;
-  const specifiedTicketCode = match[1] ? match[1].trim() : null;
+  const commandArgument = commandMatch?.[1]?.trim() || null;
+  const commandIsTicketCode = /^TKT-/i.test(commandArgument || "");
+  const commandPhoneMatch =
+    commandArgument && !commandIsTicketCode
+      ? commandArgument.match(/(?:\+|00)?\d[\d\s().-]{6,}\d/)
+      : null;
+  const specifiedTicketCode =
+    commandArgument && !commandPhoneMatch ? commandArgument : null;
+  let specifiedClientPhone = null;
   let activeTicket = null;
 
+  if (closurePhraseMatch) {
+    const phoneMatch = trimmed
+      .slice(closurePhraseMatch.index + closurePhraseMatch[0].length)
+      .match(/(?:\+|00)?\d[\d\s().-]{6,}\d/);
+    specifiedClientPhone = normalizePhoneDigits(phoneMatch?.[0]);
+    if (!specifiedClientPhone) {
+      await sock.sendMessage(senderJid, {
+        text: "Format penutupan: /done +nomor_klien (kirim secara privat ke bot).",
+      });
+      return true;
+    }
+  } else if (commandPhoneMatch) {
+    specifiedClientPhone = normalizePhoneDigits(commandPhoneMatch[0]);
+  }
+
   const assignedTickets = await findActiveTicketsForConsultant(consultantJid);
-  if (!specifiedTicketCode) {
+  if (specifiedClientPhone) {
+    const matchingTickets = assignedTickets.filter((ticket) => {
+      const { phone } = getContactContext(ticket.contact_jid);
+      const ticketPhone = normalizePhoneDigits(
+        ticket.contact_phone || phone || ticket.contact_jid
+      );
+      return ticketPhone === specifiedClientPhone;
+    });
+
+    if (matchingTickets.length === 1) {
+      activeTicket = matchingTickets[0];
+    } else if (matchingTickets.length > 1) {
+      const listText = matchingTickets.map((ticket) => `• ${ticket.ticket_code}`).join("\n");
+      await sock.sendMessage(senderJid, {
+        text: `Ada beberapa tiket aktif untuk nomor tersebut. Kirim /done <kode_tiket>:\n${listText}`,
+      });
+      return true;
+    } else {
+      await sock.sendMessage(senderJid, {
+        text: `Tidak ada tiket aktif yang ditugaskan ke akun Anda untuk nomor ${specifiedClientPhone}.`,
+      });
+      return true;
+    }
+  } else if (!specifiedTicketCode) {
     if (assignedTickets.length === 1) {
       activeTicket = assignedTickets[0];
     } else if (assignedTickets.length > 1) {
@@ -515,6 +578,68 @@ async function handleConsultantTicketCommand(sock, senderJid, rawText, senderPho
   }
 
   await closeTicketAndReturnToBot(sock, activeTicket, senderJid, consultantJid);
+  return true;
+}
+
+async function handleSentTicketClosureCommand(sock, msg) {
+  const rawText = getExtractedText(msg.message);
+  const match = String(rawText || "").trim().match(/^\/done\s+(TKT-[A-Z0-9-]+)$/i);
+  if (!match) return false;
+
+  const clientJid = msg.key.remoteJid;
+  if (
+    !clientJid ||
+    clientJid === "status@broadcast" ||
+    clientJid.endsWith("@newsletter") ||
+    clientJid.endsWith("@g.us")
+  ) {
+    logger.warn(`[tiket-close] Perintah /done ${match[1]} diabaikan: bukan chat langsung dengan klien.`);
+    return true;
+  }
+
+  const activeTicket = await getActiveTicketForJid(clientJid);
+  if (!activeTicket || !["OPEN", "ASSIGNED"].includes(activeTicket.status)) {
+    logger.warn(
+      `[tiket-close] Perintah /done ${match[1]} diabaikan: tidak ada tiket aktif untuk ${clientJid}.`
+    );
+    return true;
+  }
+  if (activeTicket.ticket_code?.toLowerCase() !== match[1].toLowerCase()) {
+    logger.warn(
+      `[tiket-close] Perintah /done ${match[1]} tidak cocok dengan tiket aktif ${activeTicket.ticket_code} untuk ${clientJid}.`
+    );
+    return true;
+  }
+
+  const closedTicket = await closeCaseTicketByTicketId(
+    activeTicket.id,
+    `Closed via client chat command /done by ${activeTicket.assigned_consultant_jid || "case_manager"}`,
+    activeTicket.assigned_consultant_jid || "case_manager"
+  );
+  if (!closedTicket) {
+    logger.warn(
+      `[tiket-close] Tiket ${activeTicket.ticket_code} tidak berubah menjadi CLOSED; mungkin sudah ditutup sebelumnya.`
+    );
+    return true;
+  }
+
+  logger.log(
+    `[tiket-close] Tiket ${closedTicket.ticket_code} (${clientJid}) ditutup lewat perintah di chat klien; notifikasi penutupan masuk antrean.`
+  );
+
+  if (closedTicket.assigned_consultant_jid) {
+    try {
+      await sock.sendMessage(closedTicket.assigned_consultant_jid, {
+        text: `✅ Tiket *${closedTicket.ticket_code}* untuk klien *${clientJid}* telah ditutup (*CLOSED*). Notifikasi penutupan akan dikirim ke klien.`,
+      });
+    } catch (err) {
+      logger.error(
+        `[tiket-close] Tiket ${closedTicket.ticket_code} sudah ditutup, tetapi konfirmasi ke case manager gagal:`,
+        err
+      );
+    }
+  }
+
   return true;
 }
 
@@ -1006,10 +1131,22 @@ async function startBot() {
   });
 
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
-    if (type !== "notify") return;
+    if (type !== "notify" && type !== "append") return;
 
     for (const msg of messages) {
       try {
+        if (msg.key.fromMe) {
+          const timestampMs = Number(msg.messageTimestamp) * 1000;
+          const isRecentAppend =
+            type === "append" &&
+            Number.isFinite(timestampMs) &&
+            Math.abs(Date.now() - timestampMs) <= 2 * 60 * 1000;
+          if (type === "notify" || isRecentAppend) {
+            await handleSentTicketClosureCommand(sock, msg);
+          }
+          continue;
+        }
+        if (type !== "notify") continue;
         await handleIncomingMessage(sock, msg);
       } catch (err) {
         logger.error("[bot] Gagal memproses pesan:", err);
