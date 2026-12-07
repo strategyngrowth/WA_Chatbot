@@ -21,6 +21,7 @@ import { createInsightlyLead, isInsightlyConfigured, extractPhoneFromJid, LEAD_S
 import {
   getActiveTicketForJid,
   createCaseTicketForJid,
+  resolveCaseManagerCategory,
 } from "./dashboard-sync.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1029,21 +1030,37 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
   });
 
   if (complexity.isComplex && contact.jid) {
+    const caseManagerCategory = resolveCaseManagerCategory(detectedFromMessage);
     const ticket = await createCaseTicketForJid({
       contactJid: contact.jid,
       contactName: contact.name || null,
       insightlyLeadId: contact.insightlyLeadId || null,
       visaCategory,
+      caseManagerCategory,
       complexityReason: complexity.reason,
       caseSummary: buildShortCaseSummary(userMessage, currentMessageCategory?.name),
     });
 
-    const ticketCode = ticket?.ticket_code || "TICKET-BARU";
+    if (!ticket) {
+      return {
+        text:
+          customerLang === "en"
+            ? "Sorry, I could not open a support ticket right now. Please try again shortly or contact our team directly."
+            : "Maaf, tiket belum dapat dibuat saat ini karena sistem sedang tidak tersedia. Silakan coba beberapa saat lagi atau hubungi tim kami secara langsung.",
+      };
+    }
+
+    const ticketCode = ticket.ticket_code;
+    const assignedToCaseManager = Boolean(ticket.assigned_consultant_jid);
     return {
       text:
         customerLang === "en"
-          ? `Thank you for sharing your situation. Because your case involves complex details, I have opened ticket *${ticketCode}* and routed it to our case manager. Only your assigned case manager will handle this thread until it is resolved, after which assistant mode will resume automatically.`
-          : `Terima kasih sudah menjelaskan situasinya ya. Karena kasus ini cukup kompleks, saya sudah buatkan tiket *${ticketCode}* dan meneruskannya ke case manager kami. Selama tiket aktif, penanganan dilakukan oleh case manager yang ditugaskan, dan setelah selesai akan dialihkan kembali ke asisten bot.`,
+          ? assignedToCaseManager
+            ? `Thank you for sharing your situation. Because your case involves complex details, I have opened ticket *${ticketCode}* and routed it to our case manager. Only your assigned case manager will handle this thread until it is resolved, after which assistant mode will resume automatically.`
+            : `Thank you for sharing your situation. I have opened ticket *${ticketCode}* for review by our team. It has not yet been assigned to a case manager; we will follow up once the right team has been identified.`
+          : assignedToCaseManager
+            ? `Terima kasih sudah menjelaskan situasinya ya. Karena kasus ini cukup kompleks, saya sudah buatkan tiket *${ticketCode}* dan meneruskannya ke case manager kami. Selama tiket aktif, penanganan dilakukan oleh case manager yang ditugaskan, dan setelah selesai akan dialihkan kembali ke asisten bot.`
+            : `Terima kasih sudah menjelaskan situasinya ya. Tiket *${ticketCode}* sudah dibuat untuk ditinjau oleh tim kami. Tiket ini belum diteruskan ke case manager karena kategorinya perlu dipastikan terlebih dahulu. Tim kami akan menindaklanjuti setelah peninjauan.`,
       ticketOpened: ticket,
     };
   }

@@ -74,6 +74,12 @@ async function ensureTable(db) {
           synced_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`
       )
+      .then(() =>
+        db.query(
+          `ALTER TABLE IF EXISTS public.case_tickets
+           ADD COLUMN IF NOT EXISTS case_manager_category TEXT`
+        )
+      )
       .catch((err) => {
         tableReady = null;
         throw err;
@@ -205,6 +211,26 @@ const DEFAULT_CONSULTANT = {
   jid: "6282247436202@s.whatsapp.net",
 };
 
+const WORKING_VISA_CONSULTANT = {
+  id: "fredy-setiawan",
+  name: "Fredy Setiawan",
+  jid: "6281238456835@s.whatsapp.net",
+};
+
+const CASE_MANAGER_CATEGORY_BY_VISA = {
+  "partner-family": "family_visa",
+  "working-holiday": "working_visa",
+  "skilled-migration": "working_visa",
+  "employer-sponsored": "working_visa",
+  "working-visa-general": "working_visa",
+};
+
+export function resolveCaseManagerCategory(visaCategory) {
+  return Object.prototype.hasOwnProperty.call(CASE_MANAGER_CATEGORY_BY_VISA, visaCategory)
+    ? CASE_MANAGER_CATEGORY_BY_VISA[visaCategory]
+    : null;
+}
+
 let closureNotificationsTableReady = null;
 
 async function ensureClosureNotificationsTable(db) {
@@ -236,10 +262,13 @@ async function ensureClosureNotificationsTable(db) {
   return closureNotificationsTableReady;
 }
 
-export function resolveConsultantForCase({ visaCategory = null, complexityReason = null } = {}) {
-  void visaCategory;
-  void complexityReason;
-  return DEFAULT_CONSULTANT;
+export function resolveConsultantForCase({ visaCategory = null, caseManagerCategory } = {}) {
+  const category = caseManagerCategory === undefined
+    ? resolveCaseManagerCategory(visaCategory)
+    : caseManagerCategory;
+  if (category === "family_visa") return DEFAULT_CONSULTANT;
+  if (category === "working_visa") return WORKING_VISA_CONSULTANT;
+  return null;
 }
 
 /**
@@ -262,6 +291,7 @@ export async function getActiveTicketForJid(contactJid) {
          t.contact_jid,
          c.phone AS contact_phone,
          t.visa_category,
+         t.case_manager_category,
          t.status,
          t.assigned_consultant_id,
          t.assigned_consultant_name,
@@ -285,7 +315,7 @@ export async function getActiveTicketForJid(contactJid) {
 
     const fallback = await db.query(
       `SELECT
-         id, ticket_code, contact_jid, visa_category, status,
+         id, ticket_code, contact_jid, visa_category, case_manager_category, status,
          assigned_consultant_id, assigned_consultant_name, assigned_consultant_jid,
          complexity_reason, case_summary, opened_at, assigned_at
        FROM public.case_tickets
@@ -315,6 +345,7 @@ export async function getActiveTicketsByConsultantJid(consultantJid) {
          t.contact_jid,
          c.phone AS contact_phone,
          t.visa_category,
+         t.case_manager_category,
          t.status,
          t.assigned_consultant_id,
          t.assigned_consultant_name,
@@ -374,6 +405,7 @@ export async function createCaseTicketForJid({
   contactName = null,
   insightlyLeadId = null,
   visaCategory = null,
+  caseManagerCategory,
   complexityReason = "COMPLEX_CASE",
   caseSummary = "",
 }) {
@@ -388,7 +420,13 @@ export async function createCaseTicketForJid({
     return existing;
   }
 
-  const consultant = resolveConsultantForCase({ visaCategory, complexityReason });
+  const resolvedCaseManagerCategory = caseManagerCategory === undefined
+    ? resolveCaseManagerCategory(visaCategory)
+    : caseManagerCategory;
+  const consultant = resolveConsultantForCase({
+    visaCategory,
+    caseManagerCategory: resolvedCaseManagerCategory,
+  });
   const hasConsultant = Boolean(consultant?.jid || consultant?.id);
   const initialStatus = "OPEN";
   const initialMode = hasConsultant ? "ASSIGNED_CONSULTANT" : "TICKET_OPEN";
@@ -413,6 +451,7 @@ export async function createCaseTicketForJid({
          contact_jid,
          insightly_lead_id,
          visa_category,
+         case_manager_category,
          status,
          assigned_consultant_id,
          assigned_consultant_name,
@@ -423,13 +462,14 @@ export async function createCaseTicketForJid({
          opened_at,
          updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8::text IS NOT NULL THEN now() ELSE NULL END, $9, $10, now(), now())
-       RETURNING id, ticket_code, contact_jid, visa_category, status, assigned_consultant_id, assigned_consultant_name, assigned_consultant_jid, case_summary, assigned_at, opened_at`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $9::text IS NOT NULL THEN now() ELSE NULL END, $10, $11, now(), now())
+       RETURNING id, ticket_code, contact_jid, visa_category, case_manager_category, status, assigned_consultant_id, assigned_consultant_name, assigned_consultant_jid, case_summary, assigned_at, opened_at`,
       [
         ticketCode,
         contactJid,
         insightlyLeadId,
         visaCategory,
+        resolvedCaseManagerCategory,
         initialStatus,
         consultant?.id || null,
         consultant?.name || null,

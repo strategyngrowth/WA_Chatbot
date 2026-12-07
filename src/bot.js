@@ -359,6 +359,10 @@ async function forwardClientActivityToConsultant(sock, activeTicket, clientJid, 
     ? `https://wa.me/${clientNumberDigits}`
     : null;
   const caseSummary = activeTicket.case_summary?.trim();
+  const caseManagerCategoryLabel = {
+    family_visa: "Family Visa",
+    working_visa: "Working Visa",
+  }[activeTicket.case_manager_category];
   const latestActivity = String(payloadSummary || "").trim();
   const hasSeparateLatestActivity =
     caseSummary && latestActivity && !caseSummary.includes(latestActivity);
@@ -367,6 +371,7 @@ async function forwardClientActivityToConsultant(sock, activeTicket, clientJid, 
     `• *Nama klien:* ${clientName}`,
     `• *Nomor klien:* ${clientNumberDigits ? `+${clientNumberDigits}` : "Belum diketahui"}`,
     clientWhatsAppLink ? `• *Buka chat klien:* ${clientWhatsAppLink}` : null,
+    caseManagerCategoryLabel ? `• *Kategori case manager:* ${caseManagerCategoryLabel}` : null,
     `• *Detail inquiry / ringkasan keluhan:*`,
     caseSummary || latestActivity || "Belum tersedia.",
     hasSeparateLatestActivity ? `• *Inquiry/aktivitas terbaru:*\n${latestActivity}` : null,
