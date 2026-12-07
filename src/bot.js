@@ -358,23 +358,41 @@ async function forwardClientActivityToConsultant(sock, activeTicket, clientJid, 
   const clientWhatsAppLink = clientNumberDigits
     ? `https://wa.me/${clientNumberDigits}`
     : null;
+  const latestActivity = String(payloadSummary || "").trim();
+  if (latestActivity) {
+    const lines = [
+      `📨 *Pesan baru untuk tiket ${activeTicket.ticket_code}*`,
+      `• *Nama klien:* ${clientName}`,
+      `• *Nomor klien:* ${clientNumberDigits ? `+${clientNumberDigits}` : "Belum diketahui"}`,
+      latestActivity,
+    ];
+    try {
+      await sock.sendMessage(consultantJid, { text: lines.join("\n") });
+      logger.log(
+        `[tiket-forward] Pesan baru untuk tiket ${activeTicket.ticket_code} (${clientJid}) diteruskan ke ${consultantJid}.`
+      );
+    } catch (err) {
+      logger.error(
+        `[tiket-forward] Gagal meneruskan pesan ${clientJid} (tiket ${activeTicket.ticket_code}) ke ${consultantJid}:`,
+        err
+      );
+    }
+    return;
+  }
+
   const caseSummary = activeTicket.case_summary?.trim();
   const caseManagerCategoryLabel = {
     family_visa: "Family Visa",
     working_visa: "Working Visa",
   }[activeTicket.case_manager_category];
-  const latestActivity = String(payloadSummary || "").trim();
-  const hasSeparateLatestActivity =
-    caseSummary && latestActivity && !caseSummary.includes(latestActivity);
   const lines = [
     `📩 *Tiket ${activeTicket.ticket_code}*`,
     `• *Nama klien:* ${clientName}`,
     `• *Nomor klien:* ${clientNumberDigits ? `+${clientNumberDigits}` : "Belum diketahui"}`,
     clientWhatsAppLink ? `• *Buka chat klien:* ${clientWhatsAppLink}` : null,
     caseManagerCategoryLabel ? `• *Kategori case manager:* ${caseManagerCategoryLabel}` : null,
-    `• *Detail inquiry / ringkasan keluhan:*`,
-    caseSummary || latestActivity || "Belum tersedia.",
-    hasSeparateLatestActivity ? `• *Inquiry/aktivitas terbaru:*\n${latestActivity}` : null,
+    `• *Ringkasan keluhan:*`,
+    caseSummary || "Belum tersedia.",
   ].filter((line) => line !== null);
 
   try {
@@ -728,8 +746,7 @@ async function processCombinedMessage(sock, jid, combinedText, pushName) {
         sock,
         answerResult.ticketOpened,
         jid,
-        pushName,
-        formatRelevantClientPayload(combinedText)
+        pushName
       );
     }
 
