@@ -367,12 +367,9 @@ async function forwardClientActivityToConsultant(sock, activeTicket, clientJid, 
     `• *Nama klien:* ${clientName}`,
     `• *Nomor klien:* ${clientNumberDigits ? `+${clientNumberDigits}` : "Belum diketahui"}`,
     clientWhatsAppLink ? `• *Buka chat klien:* ${clientWhatsAppLink}` : null,
-    `• *JID chat:* ${clientJid}`,
     `• *Detail inquiry / ringkasan keluhan:*`,
     caseSummary || latestActivity || "Belum tersedia.",
     hasSeparateLatestActivity ? `• *Inquiry/aktivitas terbaru:*\n${latestActivity}` : null,
-    ``,
-    `Untuk menutup tiket ini, kirim */done ${activeTicket.ticket_code}* di chat klien dari perangkat yang terhubung ke nomor bot. Bot akan menutup tiket ini dan mengirim notifikasi penutupan ke klien.`,
   ].filter((line) => line !== null);
 
   try {
