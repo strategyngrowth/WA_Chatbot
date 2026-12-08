@@ -219,9 +219,18 @@ const WORKING_VISA_CONSULTANT = {
 
 const CASE_MANAGER_CATEGORY_BY_VISA = {
   "partner-family": "family_visa",
+  "visitor-tourist": "family_visa",
+  citizenship: "family_visa",
+  "humanitarian-protection": "family_visa",
+  "bridging-visa": "family_visa",
+  "family-immigration-matters": "family_visa",
+  "refusal-cancellation-overstay": "family_visa",
+  "tribunal-ministerial": "family_visa",
   "working-holiday": "working_visa",
   "skilled-migration": "working_visa",
   "employer-sponsored": "working_visa",
+  "temporary-work": "working_visa",
+  "temporary-graduate": "working_visa",
   "working-visa-general": "working_visa",
 };
 

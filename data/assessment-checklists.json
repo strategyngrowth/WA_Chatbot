@@ -122,11 +122,12 @@
       ]
     },
     "skilled-migration": {
-      "name": "Skilled Migration (General Skilled Migration / points-tested — subclass 189/190/491)",
+      "name": "Skilled Migration (General Skilled Migration / points-tested — subclass 189/190/491; regional PR pathway 191)",
       "keywords": [
         "189",
         "190",
         "491",
+        "191",
         "skilled independent",
         "skilled nominated",
         "skilled work regional",
@@ -145,6 +146,7 @@
         "Apakah occupation-nya ada di daftar skilled occupation list Australia & sudah/berencana melakukan skill assessment dari assessing authority terkait",
         "Kemampuan bahasa Inggris: sudah ada skor tes (IELTS/PTE/dst) atau belum, kalau sudah berapa skornya",
         "Untuk 190/491: apakah sudah ada rencana/tawaran state nomination atau sponsor keluarga di daerah regional",
+        "Untuk jalur Subclass 191: apakah pemohon memegang visa regional provisional yang memenuhi syarat dan sudah memenuhi persyaratan pathway menuju permanent residence",
         "Alamat EMAIL pelanggan (WAJIB dikumpulkan untuk kategori ini sebelum konsultasi ditawarkan)",
         "CV pelanggan dalam format PDF/Word (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
       ],
@@ -152,11 +154,17 @@
       "sopEnforced": true
     },
     "employer-sponsored": {
-      "name": "Employer Sponsored (subclass 186/482/494)",
+      "name": "Employer Sponsored, Labour Agreement & DAMA (subclass 186/482/494)",
       "keywords": [
         "186",
         "482",
         "494",
+        "labour agreement",
+        "labor agreement",
+        "labour agreement stream",
+        "labor agreement stream",
+        "dama",
+        "designated area migration agreement",
         "employer nomination",
         "ens",
         "skills in demand",
@@ -173,34 +181,101 @@
         "Sudah berapa lama pengalaman kerja di bidang/posisi terkait",
         "Apakah occupation-nya butuh skill assessment dari assessing authority",
         "Untuk 494 (regional): apakah lokasi kerja yang ditawarkan berada di area regional yang eligible",
+        "Untuk Labour Agreement/DAMA: apakah employer memiliki agreement yang berlaku, lokasi/occupation yang tercakup, dan concession yang relevan",
         "Alamat EMAIL pelanggan (WAJIB dikumpulkan untuk kategori ini sebelum konsultasi ditawarkan)",
         "CV pelanggan dalam format PDF/Word (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
       ],
       "requiresCvAndEmail": true,
       "sopEnforced": true
     },
+    "temporary-work": {
+      "name": "Training & Temporary Work Visas (subclass 400/407/408)",
+      "keywords": [
+        "400",
+        "407",
+        "408",
+        "temporary work short stay specialist",
+        "short stay specialist visa",
+        "temporary work visa",
+        "training visa",
+        "occupational training",
+        "temporary activity visa",
+        "temporary activity",
+        "visa kerja sementara"
+      ],
+      "checklist": [
+        "Subclass dan tujuan kegiatan atau pekerjaan sementara yang direncanakan",
+        "Durasi serta lokasi kegiatan di Australia",
+        "Employer, sponsor, atau organisasi yang mendukung kegiatan, jika relevan",
+        "Keahlian, kualifikasi, atau pengalaman yang relevan dengan kegiatan tersebut",
+        "Status visa dan lokasi pemohon saat ini"
+      ]
+    },
+    "temporary-graduate": {
+      "name": "Temporary Graduate Visa (subclass 485)",
+      "keywords": [
+        "485",
+        "temporary graduate visa",
+        "graduate visa",
+        "graduate work visa",
+        "visa lulusan australia"
+      ],
+      "checklist": [
+        "Kualifikasi Australia yang sudah diselesaikan dan tanggal penyelesaiannya",
+        "Stream Temporary Graduate Visa yang sedang dipertimbangkan",
+        "Lokasi pemohon saat ini dan status visa Australia yang sedang dipegang",
+        "Dokumen pendidikan dan bukti penyelesaian studi yang tersedia"
+      ]
+    },
     "partner-family": {
-      "name": "Partner & Family Visa (subclass 300/309/100/820/801/461/155/157/103/804/143/864/870/101/802/102/445)",
+      "name": "Partner & Family Visa (subclass 300/309/100/820/801/461/155/157/173/103/804/143/884/864/870/101/802/445)",
       "keywords": [
         "300",
         "309",
+        "subclass 100",
         "820",
         "801",
+        "subclass 461",
+        "subclass 155",
+        "subclass 157",
+        "subclass 173",
+        "subclass 103",
+        "subclass 804",
+        "subclass 143",
+        "subclass 884",
+        "subclass 864",
+        "subclass 870",
+        "subclass 101",
+        "subclass 802",
+        "subclass 445",
         "prospective marriage",
         "partner visa",
         "visa pasangan",
         "visa partner",
         "child visa",
+        "dependent child visa",
         "parent visa",
+        "contributory parent",
+        "contributory aged parent",
         "visa orang tua",
         "visa anak",
         "family visa",
         "visa keluarga",
         "new zealand citizen family",
+        "new zealand citizen family relationship",
         "sponsored parent",
         "adoption visa",
         "visa adopsi",
-        "resident return visa"
+        "resident return visa",
+        "relationship breakdown",
+        "relationship ended during partner visa",
+        "hubungan berakhir saat visa partner",
+        "domestic violence during partner visa",
+        "family violence during partner visa",
+        "kekerasan dalam rumah tangga saat proses visa partner",
+        "withdrawn partner sponsorship",
+        "sponsor meninggal saat proses visa partner",
+        "de facto relationship"
       ],
       "checklist": [
         "Status hubungan saat ini (menikah/de facto/bertunangan) dan sudah berjalan sejak kapan",
@@ -232,6 +307,14 @@
     "visitor-tourist": {
       "name": "Visitor / Tourist Visa (onshore & offshore)",
       "keywords": [
+        "subclass 600",
+        "visa 600",
+        "subclass 651",
+        "evisitor",
+        "e-visitor",
+        "subclass 602",
+        "medical treatment visa",
+        "visa perawatan medis",
         "tourist visa",
         "visitor visa",
         "visa turis",
@@ -254,7 +337,10 @@
         "kewarganegaraan",
         "jadi warga negara australia",
         "conferral",
-        "by descent"
+        "by descent",
+        "evidence of australian citizenship",
+        "declaratory visa",
+        "australian declaratory visa"
       ],
       "checklist": [
         "Status saat ini: sudah Permanent Resident sejak kapan (untuk Conferral), atau orang tua WN Australia sejak kapan (untuk by Descent)",
@@ -320,6 +406,103 @@
         "Apakah sudah pernah dibantu migration agent/pengacara lain sebelumnya untuk kasus ini"
       ],
       "notes": "Kasus di kategori ini SANGAT time-sensitive (batas waktu banding biasanya ketat) — kalau pelanggan menyebut tenggat waktu yang dekat, ini berpotensi URGENT (poin B, akan dikerjakan di Priority 3)."
+    },
+    "humanitarian-protection": {
+      "name": "Protection, Refugee & Humanitarian Visas",
+      "keywords": [
+        "subclass 866",
+        "protection visa",
+        "visa perlindungan",
+        "subclass 200",
+        "refugee visa",
+        "visa pengungsi",
+        "subclass 202",
+        "global special humanitarian",
+        "humanitarian visa",
+        "visa kemanusiaan"
+      ],
+      "checklist": [
+        "Jenis visa perlindungan, pengungsi, atau humanitarian yang sedang dipertimbangkan atau diajukan",
+        "Status dan lokasi pemohon saat ini, serta riwayat aplikasi atau keputusan visa Australia",
+        "Apakah sudah menerima keputusan atau surat resmi dari Department of Home Affairs"
+      ]
+    },
+    "bridging-visa": {
+      "name": "Bridging Visa Matters",
+      "keywords": [
+        "bridging visa",
+        "bridging visa b",
+        "bridging visa c",
+        "bridging visa e",
+        "subclass 020",
+        "subclass 030",
+        "subclass 050",
+        "subclass 051",
+        "bridging visa work rights",
+        "bridging visa hak kerja",
+        "hak kerja bridging visa",
+        "work rights on bridging visa",
+        "bridging visa keberangkatan"
+      ],
+      "checklist": [
+        "Subclass Bridging Visa yang sedang dipegang atau diajukan",
+        "Visa substantif atau aplikasi utama yang terkait dengan Bridging Visa tersebut",
+        "Apakah pertanyaan berkaitan dengan hak kerja, perjalanan, atau keberangkatan dari Australia",
+        "Masa berlaku Bridging Visa dan keputusan atau permohonan yang sedang menunggu"
+      ]
+    },
+    "family-immigration-matters": {
+      "name": "Family Migration & Other Complex Immigration Matters",
+      "keywords": [
+        "health waiver",
+        "medical waiver",
+        "waiver kesehatan",
+        "health-related visa issue",
+        "character concern",
+        "character issue",
+        "character grounds",
+        "criminal history",
+        "riwayat kriminal",
+        "freedom of information",
+        "foi request",
+        "permintaan foi",
+        "false or misleading information",
+        "misleading information in my visa application",
+        "informasi palsu di aplikasi visa",
+        "informasi palsu dalam aplikasi visa",
+        "informasi menyesatkan dalam aplikasi visa",
+        "delayed response to department request",
+        "inadequate response to department request",
+        "permintaan informasi department of home affairs",
+        "take-over case",
+        "takeover case",
+        "take over case",
+        "kasus take over",
+        "ambil alih kasus",
+        "section 48 bar",
+        "section 48 restriction",
+        "s48 bar",
+        "schedule 3 criteria",
+        "schedule 3",
+        "overlapping relationship",
+        "overlapping relationships",
+        "de facto less than 12 months",
+        "de facto kurang dari 12 bulan",
+        "late permanent partner visa",
+        "late subclass 100",
+        "late subclass 801",
+        "partner visa sponsor died",
+        "sponsor meninggal saat proses visa partner",
+        "withdrawal of partner visa sponsorship",
+        "pasangan menarik sponsorship visa partner",
+        "work rights restriction bridging visa",
+        "hak kerja bridging visa dibatasi"
+      ],
+      "checklist": [
+        "Jenis visa atau urusan imigrasi yang terkait, termasuk subclass dan tahap prosesnya",
+        "Status visa saat ini serta riwayat keputusan, permintaan dokumen, atau tenggat dari Department of Home Affairs",
+        "Dokumen atau korespondensi resmi yang sudah diterima dan langkah yang sudah dilakukan"
+      ]
     },
     "working-visa-general": {
       "name": "Visa Kerja (jenis belum spesifik)",

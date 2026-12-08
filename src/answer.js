@@ -244,7 +244,17 @@ export function detectVisaCategory(userMessage) {
   const lower = userMessage.toLowerCase();
   for (const [key, category] of Object.entries(ASSESSMENT_CHECKLISTS.categories || {})) {
     const keywords = category.keywords || [];
-    if (keywords.some((k) => lower.includes(k.toLowerCase()))) return key;
+    if (
+      keywords.some((keyword) => {
+        const normalizedKeyword = keyword.toLowerCase();
+        if (/^[a-z0-9]{1,3}$/.test(normalizedKeyword)) {
+          return new RegExp(`(?:^|[^a-z0-9])${normalizedKeyword}(?:$|[^a-z0-9])`).test(lower);
+        }
+        return lower.includes(normalizedKeyword);
+      })
+    ) {
+      return key;
+    }
   }
   return null;
 }
