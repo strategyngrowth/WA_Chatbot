@@ -192,3 +192,65 @@ export async function createInsightlyLead({ name, email, phone, summary, visaCat
     return null;
   }
 }
+
+export async function upsertInsightlyAssessmentNote({ leadId, noteId = null, title, body }) {
+  if (!isInsightlyConfigured()) {
+    console.error("[insightly] Assessment Note tidak dikirim karena Insightly belum dikonfigurasi.");
+    return null;
+  }
+
+  const numericLeadId = Number(leadId);
+  if (!Number.isSafeInteger(numericLeadId) || numericLeadId <= 0) {
+    console.error("[insightly] Assessment Note tidak dikirim karena Lead ID tidak valid.");
+    return null;
+  }
+
+  const numericNoteId = noteId ? Number(noteId) : null;
+  if (noteId && (!Number.isSafeInteger(numericNoteId) || numericNoteId <= 0)) {
+    console.error("[insightly] Assessment Note tidak diperbarui karena Note ID tidak valid.");
+    return null;
+  }
+
+  const payload = {
+    ...(numericNoteId ? { NOTE_ID: numericNoteId } : {}),
+    TITLE: title,
+    BODY: body,
+    LINK_SUBJECT_ID: numericLeadId,
+    LINK_SUBJECT_TYPE: "Lead",
+    VISIBLE_TO: "Everyone",
+  };
+  const endpoint = numericNoteId
+    ? `${apiBase()}/Notes/${numericNoteId}`
+    : `${apiBase()}/Notes`;
+
+  try {
+    const response = await fetch(endpoint, {
+      method: numericNoteId ? "PUT" : "POST",
+      headers: {
+        ...authHeader(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      console.error(
+        `[insightly] Gagal ${numericNoteId ? "memperbarui" : "membuat"} Assessment Note (HTTP ${response.status}).`
+      );
+      return null;
+    }
+
+    const data = await response.json().catch(() => null);
+    const savedNoteId = data?.NOTE_ID || numericNoteId;
+    if (!savedNoteId) {
+      console.error("[insightly] Assessment Note tersimpan tanpa Note ID di respons; update berikutnya tidak aman.");
+      return null;
+    }
+    console.log(
+      `[insightly] Assessment Note ${numericNoteId ? "diperbarui" : "dibuat"} untuk Lead ${numericLeadId} (Note ID ${savedNoteId}).`
+    );
+    return savedNoteId;
+  } catch (error) {
+    console.error("[insightly] Gagal mengirim Assessment Note:", error.message);
+    return null;
+  }
+}

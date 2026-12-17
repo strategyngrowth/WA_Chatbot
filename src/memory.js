@@ -84,6 +84,7 @@ function emptyContact(jid) {
     qualifiedAt: null,
     qualifiedReason: null,
     insightlyLeadId: null,
+    initialAssessment: null,
     // UPDATE 2026-12-01 (v16): nomor WhatsApp ASLI pelanggan. JID "@lid"
     // (mis. 75312352198798@lid) BUKAN nomor telepon -- itu ID internal
     // WhatsApp, jadi nomor yang dulu dikirim ke Insightly salah. Nomor asli
@@ -147,6 +148,8 @@ export function getContactContext(jid) {
     phone: contact.phone || null,
     qualifiedAt: contact.qualifiedAt || null,
     bookingPendingEmail: Boolean(contact.bookingPendingEmail),
+    insightlyLeadId: contact.insightlyLeadId || null,
+    initialAssessment: contact.initialAssessment || null,
   };
 }
 
@@ -284,6 +287,18 @@ export function setInsightlyLeadId(jid, leadId) {
     contact.insightlyLeadId = leadId;
     saveContact(contact);
   }
+}
+
+export function updateInitialAssessment(jid, updates) {
+  if (!jid || !updates || typeof updates !== "object") return null;
+  const contact = loadContact(jid);
+  const current = contact.initialAssessment || {};
+  const next = { ...current, ...updates };
+  if (JSON.stringify(current) !== JSON.stringify(next)) {
+    contact.initialAssessment = next;
+    saveContact(contact);
+  }
+  return next;
 }
 
 export function markLeadGenerated(jid) {

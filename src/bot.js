@@ -766,6 +766,7 @@ async function processCombinedMessage(sock, jid, combinedText, pushName) {
       qualifiedAt,
       bookingPendingEmail,
       insightlyLeadId,
+      initialAssessment,
     } = getContactContext(jid);
 
     const typedPhone = phone ? null : extractPhoneNumber(combinedText);
@@ -785,6 +786,7 @@ async function processCombinedMessage(sock, jid, combinedText, pushName) {
       qualifiedAt,
       bookingPendingEmail,
       insightlyLeadId,
+      initialAssessment,
     };
 
     const answerResult = await generateAnswer(combinedText, history, contact);
@@ -1061,6 +1063,7 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
     qualifiedAt,
     bookingPendingEmail,
     insightlyLeadId,
+    initialAssessment,
   } = getContactContext(jid);
   const category = detectVisaCategoryFromHistory(history, visaCategory);
 
@@ -1085,6 +1088,7 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
       qualifiedAt,
       bookingPendingEmail,
       insightlyLeadId,
+      initialAssessment,
     };
     const answerResult = await generateAnswer("(Pelanggan mengirim file CV.)", history, contact, {
       cvScreening: { ...screening, category },

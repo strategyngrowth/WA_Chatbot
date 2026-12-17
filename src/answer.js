@@ -11,6 +11,8 @@ import {
   markWorkingVisaAssessmentAsked,
   markLeadGenerated,
   getFullConversationForLead,
+  getContactContext,
+  updateInitialAssessment,
   setContactVisaCategory,
   markQualified,
   setInsightlyLeadId,
@@ -23,6 +25,16 @@ import {
   createCaseTicketForJid,
   resolveCaseManagerCategory,
 } from "./dashboard-sync.js";
+import {
+  assessmentCategoryForVisa,
+  createAssessmentAnswers,
+  detectFamilyVisaSubtype,
+  extractAssessmentUpdates,
+  getFamilySupportingDocuments,
+  getMissingAssessmentFields,
+  getNextAssessmentQuestion,
+} from "./initial-assessment.js";
+import { syncCompleteInitialAssessment } from "./assessment-sync.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -477,10 +489,9 @@ CARA MENGGALI INFO INI (WAJIB dipatuhi):
   return `${baseInstruction}\n\nCatatan: pelanggan ini BELUM eksplisit minta konsultasi/booking — jadi JANGAN proaktif menawarkan link booking/jadwal RMA di balasan ini (kalaupun ditanya sekilas soal biaya, boleh dijawab kalau datanya ada, tapi bukan link booking). Fokus dulu ke menggali info assessment di atas dengan hangat dan natural.${cvEmailGate}`;
 }
 
-export function buildInitialAssessmentMessage({ opening, lang, name, hasEmail, hasCv }) {
+export function buildInitialAssessmentMessage({ opening, lang, name, hasEmail, hasCv, question }) {
   const sop = WORKING_VISA_SOP || {};
   const en = lang === "en";
-  const questions = (en ? sop.initialAssessmentQuestionsEn : sop.initialAssessmentQuestionsId) || [];
   const generalInfo = (en ? sop.generalInfoTemplateEn : sop.generalInfoTemplateId) || "";
   const firstName = String(name || "").trim().split(/\s+/)[0];
   const intro =
@@ -488,10 +499,7 @@ export function buildInitialAssessmentMessage({ opening, lang, name, hasEmail, h
     (en
       ? `Hi${firstName ? ` ${firstName}` : ""}, thank you for contacting ${BUSINESS_NAME}! 😊`
       : `Halo${firstName ? ` ${firstName}` : ""}, terima kasih sudah menghubungi ${BUSINESS_NAME}! 😊`);
-  const askLine = en
-    ? "To help us understand your profile first, could you please answer these questions:"
-    : "Supaya kami bisa memahami profil kakak lebih dulu, boleh dibantu jawab pertanyaan berikut ya:";
-  const numbered = questions.map((q, i) => `${i + 1}. ${q}`).join("\n");
+  const askLine = question || "";
   const wants = [];
   if (!hasCv) wants.push(en ? "your latest CV or resume" : "CV atau resume terbaru");
   if (!hasEmail) wants.push(en ? "your active email address" : "alamat email yang aktif");
@@ -500,9 +508,9 @@ export function buildInitialAssessmentMessage({ opening, lang, name, hasEmail, h
       ? `After that, please also send ${wants.join(" and ")} here, plus any supporting documents you have (passport, degree certificate, English test result, work references). 🙏`
       : `Setelah itu, mohon kirimkan juga ${wants.join(" dan ")} di chat ini, ditambah dokumen pendukung kalau ada (paspor, ijazah, hasil tes Bahasa Inggris, referensi kerja). 🙏`
     : en
-      ? "Thank you, we already have your CV and email, so your answers are all we need for now. 🙏"
-      : "Terima kasih, CV dan email kakak sudah kami terima, jadi cukup jawaban dari pertanyaan di atas dulu ya. 🙏";
-  return [intro, generalInfo, `${askLine}\n${numbered}`, closing].filter(Boolean).join("\n\n");
+      ? "Thank you, we already have your CV and email. We will continue the assessment step by step. 🙏"
+      : "Terima kasih, CV dan email kakak sudah kami terima. Kita lanjutkan assessment-nya secara bertahap ya. 🙏";
+  return [intro, generalInfo, askLine, closing].filter(Boolean).join("\n\n");
 }
 
 export function formatWorkingVisaSopForPrompt(assessmentAsked, hasCv) {
@@ -708,7 +716,8 @@ function buildSystemPrompt(
   workingVisaSopText,
   missingDocumentsText,
   languageRule = "",
-  contactDataText = ""
+  contactDataText = "",
+  structuredAssessmentText = ""
 ) {
   const nameLine = name
     ? `Nama pengirim (dari profil WhatsApp-nya): ${name}. Kamu tahu siapa yang kamu ajak bicara.`
@@ -865,6 +874,12 @@ STATUS DOKUMEN (dihitung otomatis oleh sistem dari file yang sudah diupload pela
 
 DATA KONTAK PELANGGAN: ${contactDataText}`
       : ""
+  }${
+    structuredAssessmentText
+      ? `
+
+INITIAL ASSESSMENT TERSTRUKTUR: ${structuredAssessmentText}`
+      : ""
   }`;
 }
 
@@ -935,7 +950,17 @@ async function maybeGenerateInsightlyLead(contact, visaCategoryLabel, cvScreenin
       summary,
       visaCategoryLabel,
     });
-    if (created?.LEAD_ID) setInsightlyLeadId(contact.jid, created.LEAD_ID);
+    if (created?.LEAD_ID) {
+      setInsightlyLeadId(contact.jid, created.LEAD_ID);
+      const latestContact = getContactContext(contact.jid);
+      if (latestContact.initialAssessment) {
+        await syncCompleteInitialAssessment({
+          jid: contact.jid,
+          leadId: created.LEAD_ID,
+          assessment: latestContact.initialAssessment,
+        });
+      }
+    }
   } catch (err) {
     console.error(`[insightly] Gagal generate Lead untuk ${contact.jid}:`, err.message);
   }
@@ -1075,6 +1100,100 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     };
   }
 
+  const assessmentCategory = assessmentCategoryForVisa(visaCategory);
+  let initialAssessment = contact.initialAssessment || null;
+  let nextAssessmentQuestion = null;
+  let structuredAssessmentText = "";
+  if (assessmentCategory && contact.jid) {
+    const fullConversation = getFullConversationForLead(contact.jid);
+    const conversationContext = (fullConversation.messages || []).map((message) => ({
+      role: message.role,
+      content: message.content,
+    }));
+    if (!userMessage.startsWith("(Pelanggan mengirim file")) {
+      conversationContext.push({ role: "user", content: userMessage });
+    }
+    const userMessages = conversationContext
+      .filter((message) => message.role === "user")
+      .map((message) => message.content);
+    const visaSubcategory =
+      assessmentCategory === "family_visa"
+        ? initialAssessment?.visaSubcategory ||
+          detectFamilyVisaSubtype(userMessages.join("\n"))
+        : null;
+    const storedAnswers = createAssessmentAnswers(
+      initialAssessment?.answers,
+      assessmentCategory,
+      visaSubcategory,
+    );
+
+    let answers = storedAnswers;
+    let answersChanged = false;
+    try {
+      if (assessmentCategory === "family_visa" && !visaSubcategory) {
+        answers = storedAnswers;
+      } else {
+        const extracted = await extractAssessmentUpdates({
+          anthropic,
+          model: MODEL,
+          currentAnswers: storedAnswers,
+          userMessages,
+          conversationContext,
+          category: assessmentCategory,
+          subtype: visaSubcategory,
+        });
+        answers = extracted.answers;
+        answersChanged = extracted.changed;
+      }
+    } catch (error) {
+      console.error(`[assessment] Gagal mengekstrak jawaban untuk ${contact.jid}:`, error.message);
+    }
+
+    const assessmentCategoryChanged = initialAssessment?.category !== assessmentCategory;
+    const assessmentSubtypeChanged = initialAssessment?.visaSubcategory !== visaSubcategory;
+    if (!initialAssessment || answersChanged || assessmentCategoryChanged || assessmentSubtypeChanged) {
+      initialAssessment = updateInitialAssessment(contact.jid, {
+        ...initialAssessment,
+        category: assessmentCategory,
+        visaSubcategory,
+        answers,
+        collectedAt: answersChanged
+          ? new Date().toISOString()
+          : initialAssessment?.collectedAt || null,
+      });
+    } else {
+      initialAssessment = {
+        ...initialAssessment,
+        category: assessmentCategory,
+        visaSubcategory,
+        answers,
+      };
+    }
+
+    nextAssessmentQuestion = getNextAssessmentQuestion(
+      answers,
+      customerLang,
+      assessmentCategory,
+      visaSubcategory,
+    );
+    const missingAssessmentFields = getMissingAssessmentFields(
+      answers,
+      assessmentCategory,
+      visaSubcategory,
+    );
+    structuredAssessmentText = nextAssessmentQuestion
+      ? `Kategori assessment ${assessmentCategory}${visaSubcategory ? ` (${visaSubcategory})` : ""}. Data dikumpulkan untuk Note Initial Assessment terpisah bagi calon RMA, bukan Meeting Summary atau draft LOA. Jawaban yang tercatat eksplisit: ${JSON.stringify(
+          Object.fromEntries(
+            Object.entries(answers).filter(([, value]) => value !== null)
+          )
+        )}.${assessmentCategory === "family_visa" ? ` Dokumen pendukung untuk subtype ini: ${JSON.stringify(
+          getFamilySupportingDocuments(visaSubcategory)
+        )}. Minta dokumen secara terpisah; dokumen tidak menentukan kelengkapan jawaban.` : ""} Masih ada ${missingAssessmentFields.length} field yang belum lengkap. Jangan mengarang atau menyimpulkan jawaban. Jangan menampilkan semua field sebagai formulir. Jangan bertanya ulang jika jawaban sudah tercatat. Sistem akan menambahkan satu pertanyaan assessment berikut di akhir balasan: "${nextAssessmentQuestion.question}". Jangan menulis pertanyaan assessment lain di balasan ini.`
+      : `Kategori assessment ${assessmentCategory}${visaSubcategory ? ` (${visaSubcategory})` : ""}.${assessmentCategory === "family_visa" ? ` Dokumen pendukung yang perlu diminta terpisah: ${JSON.stringify(
+          getFamilySupportingDocuments(visaSubcategory)
+        )}. Dokumen tidak menentukan kelengkapan jawaban.` : ""} Jangan menanyakan ulang field assessment atau mengklaim bahwa data telah dikirim ke RMA jika Lead ID belum tersedia. Assessment ini hanya untuk Note Initial Assessment, bukan Meeting Summary atau draft LOA.`;
+  }
+
   const hasCv = Boolean(contact.cvReceived) || Boolean(extra.cvScreening);
   const hasEmail = Boolean(contact.email);
   const cvEmailGateBlocked = Boolean(categoryDef?.requiresCvAndEmail)
@@ -1090,7 +1209,7 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
   const effectiveConsultationIntent = sopEnforced ? consultationIntent && !sopAssessmentBlocked : consultationIntent;
 
   const assessmentChecklistText =
-    visaCategory && !sopEnforced
+    visaCategory && !sopEnforced && !assessmentCategory
       ? formatAssessmentChecklistForPrompt(visaCategory, consultationIntent, {
           blocked: cvEmailGateBlocked,
           hasCv,
@@ -1188,7 +1307,8 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
         workingVisaSopText,
         missingDocumentsText,
         languageRule,
-        contactDataText
+        contactDataText,
+        structuredAssessmentText
       ),
       messages,
     });
@@ -1213,13 +1333,21 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
         name: contact.name,
         hasEmail,
         hasCv,
+        question: nextAssessmentQuestion?.question,
       });
       assessmentComposed = true;
     }
 
     if ((cvEmailGateBlocked || sopAssessmentBlocked) && containsForbiddenBookingLink(text)) {
       if (sopAssessmentBlocked && !wasAssessmentAskedBefore) {
-        text = `Terima kasih sudah menghubungi kami! Sebelum lanjut, boleh dibantu infonya dulu ya: ${WORKING_VISA_SOP.initialAssessmentQuestions.slice(0, 4).join(" ")} Dan boleh kirimkan CV/resume terbarunya juga? 🙏`;
+        text = buildInitialAssessmentMessage({
+          opening: "Terima kasih sudah menghubungi kami!",
+          lang: customerLang,
+          name: contact.name,
+          hasEmail,
+          hasCv,
+          question: nextAssessmentQuestion?.question,
+        });
       } else {
         const missing = !hasEmail && !hasCv ? "email dan CV" : !hasEmail ? "alamat email" : "file CV (PDF/Word)";
         text = `Terima kasih banyak! Sebelum lanjut ke konsultasi, boleh dibantu lengkapi ${missing}-nya dulu ya 🙏 Setelah itu lengkap, kami akan bantu arahkan ke langkah booking konsultasinya.`;
@@ -1268,9 +1396,30 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       );
     }
 
+    if (
+      initialAssessment &&
+      getMissingAssessmentFields(
+        initialAssessment.answers,
+        initialAssessment.category,
+        initialAssessment.visaSubcategory,
+      ).length === 0 &&
+      contact.insightlyLeadId
+    ) {
+      syncCompleteInitialAssessment({
+        jid: contact.jid,
+        leadId: contact.insightlyLeadId,
+        assessment: initialAssessment,
+      }).catch((err) =>
+        console.error(`[assessment] Gagal menyinkronkan assessment untuk ${contact.jid}:`, err.message)
+      );
+    }
+
     if (!assessmentComposed) {
       const polished = await polishReply(text, customerLang, { feeFacts: feeTableText || undefined });
       text = polished.text;
+    }
+    if (!assessmentComposed && nextAssessmentQuestion) {
+      text = `${text}\n\n${nextAssessmentQuestion.question}`;
     }
     if (resumeBookingAfterEmail && bookingLinkText && contact.jid) setBookingPendingEmail(contact.jid, false);
 
