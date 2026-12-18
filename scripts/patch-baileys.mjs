@@ -50,7 +50,90 @@ export function patchBaileys({ quiet = false } = {}) {
   } else if (!quiet) {
     console.log(`[patch-baileys] Platform Baileys sudah ${wanted} (tidak ada perubahan).`);
   }
+
+  patchLidPnDecryptRetry(pkgDir, quiet);
+  redactSignalSessionLogs(pkgDir, quiet);
   return wanted;
+}
+
+// Baileys 6.7.x can receive a stanza addressed by LID while the Signal session
+// is stored under its paired phone-number JID (or the reverse). Retry once
+// using WhatsApp's paired identity before treating it as undecryptable.
+function patchLidPnDecryptRetry(pkgDir, quiet) {
+  const file = path.join(pkgDir, "lib", "Utils", "decode-wa-message.js");
+  if (!fs.existsSync(file)) return;
+
+  const source = fs.readFileSync(file, "utf-8");
+  if (source.includes("CODEX_LID_PN_DECRYPT_RETRY")) return;
+
+  const decryptCall = /msgBuffer = await repository\.decryptMessage\(\{\s*jid: user,\s*type: e2eType,\s*ciphertext: content\s*\}\);/;
+  if (!decryptCall.test(source)) {
+    if (!quiet) console.warn("[patch-baileys] Titik decryptMessage tidak dikenali; fallback LID/PN tidak diterapkan.");
+    return;
+  }
+
+  const retryBlock = `// CODEX_LID_PN_DECRYPT_RETRY
+                                try {
+                                    msgBuffer = await repository.decryptMessage({
+                                        jid: user,
+                                        type: e2eType,
+                                        ciphertext: content
+                                    });
+                                }
+                                catch (primaryError) {
+                                    const pairedJid = isJidGroup(sender)
+                                        ? (isLidUser(user) ? attrs.participant_pn : attrs.participant_lid)
+                                        : (isLidUser(user) ? attrs.sender_pn : attrs.sender_lid);
+                                    if (!pairedJid || pairedJid === user) {
+                                        throw primaryError;
+                                    }
+                                    try {
+                                        msgBuffer = await repository.decryptMessage({
+                                            jid: pairedJid,
+                                            type: e2eType,
+                                            ciphertext: content
+                                        });
+                                    }
+                                    catch {
+                                        throw primaryError;
+                                    }
+                                }`;
+  fs.writeFileSync(file, source.replace(decryptCall, retryBlock), "utf-8");
+  if (!quiet) console.log("[patch-baileys] Fallback decrypt LID/PN diterapkan.");
+}
+
+// libsignal's debug output serializes full ratchet sessions (including key
+// material) and prints a stack trace for every failed decrypt. Redact session
+// dumps and rate-limit repetitive decrypt warnings to protect logs and disk.
+function redactSignalSessionLogs(pkgDir, quiet) {
+  const signalDir = path.resolve(pkgDir, "..", "..", "libsignal", "src");
+  const recordFile = path.join(signalDir, "session_record.js");
+  if (fs.existsSync(recordFile)) {
+    let source = fs.readFileSync(recordFile, "utf-8");
+    source = source
+      .replace('console.warn("Session already closed", session);', 'console.warn("Session already closed (details redacted).");')
+      .replace('console.info("Closing session:", session);', 'console.info("Closing session (details redacted).");')
+      .replace('console.info("Opening session:", session);', 'console.info("Opening session (details redacted).");');
+    fs.writeFileSync(recordFile, source, "utf-8");
+  }
+
+  const cipherFile = path.join(signalDir, "session_cipher.js");
+  if (!fs.existsSync(cipherFile)) return;
+  const source = fs.readFileSync(cipherFile, "utf-8");
+  if (source.includes("CODEX_RATE_LIMITED_DECRYPT_WARNING")) return;
+  const noisyDecryptLogs = /console\.error\("Failed to decrypt message with any known session\.\.\."\);\s*for \(const e of errs\) \{\s*console\.error\("Session error:" \+ e, e\.stack\);\s*\}/;
+  if (!noisyDecryptLogs.test(source)) {
+    if (!quiet) console.warn("[patch-baileys] Blok log dekripsi libsignal tidak dikenali; log tidak diubah.");
+    return;
+  }
+  const conciseWarning = `// CODEX_RATE_LIMITED_DECRYPT_WARNING
+        const now = Date.now();
+        if (!globalThis.__waChatbotLastDecryptWarningAt || now - globalThis.__waChatbotLastDecryptWarningAt > 60000) {
+            globalThis.__waChatbotLastDecryptWarningAt = now;
+            console.warn("[libsignal] Message decryption failed; repeated warnings are suppressed for 60 seconds.", errs[0]?.message || "Unknown decryption error");
+        }`;
+  fs.writeFileSync(cipherFile, source.replace(noisyDecryptLogs, conciseWarning), "utf-8");
+  if (!quiet) console.log("[patch-baileys] Log dekripsi libsignal diringkas dan dibatasi.");
 }
 
 // Windows: huruf besar/kecil path bisa beda ("c:\\server" vs "C:\\Server").

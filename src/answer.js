@@ -474,7 +474,14 @@ export function isOutOfScopeRequest(userMessage = "", history = []) {
 export function detectComplexCase(userMessage = "", { visaCategory = null, fallbackCount = 0 } = {}) {
   const lower = String(userMessage || "").toLowerCase();
 
-  const matchedKeyword = COMPLEX_CASE_KEYWORDS.find((kw) => lower.includes(kw));
+  const matchedKeyword = COMPLEX_CASE_KEYWORDS.find((kw) => {
+    // Singkatan seperti ART/AAT/S48 harus cocok sebagai token tersendiri.
+    // Pencarian substring membuat kata biasa "saat" memicu keyword "aat".
+    if (/^[a-z0-9]{1,3}$/i.test(kw)) {
+      return new RegExp(`(?:^|[^a-z0-9])${kw}(?:$|[^a-z0-9])`, "i").test(lower);
+    }
+    return lower.includes(kw);
+  });
   if (matchedKeyword) {
     return {
       isComplex: true,
@@ -795,7 +802,7 @@ ${returningLine}
 Pemahaman bahasa dan konteks:
 - Pahami pesan terbaru bersama percakapan sebelumnya, termasuk pertanyaan yang baru saja kamu ajukan. Jawaban klien tentang rencana, durasi, tanggal, kota, usia, atau kewarganegaraan tetap bagian dari konsultasi visa meskipun pesan itu panjang atau tidak mengulang kata "visa".
 - Tafsirkan singkatan, bahasa sehari-hari, dan salah ketik yang umum dari konteks. Contohnya, "AU" atau "AUS" berarti Australia dalam konteks visa/perjalanan Australia; "sy", "yg", "gk/ga/nggak", "klo", "krn", "bgt", "udh", "blm", "gmn", "brp", dan "skrg" adalah bentuk santai yang lazim. Jangan mengoreksi atau mempermalukan cara klien menulis.
-- Istilah "visa holiday" bisa berarti Visitor Visa subclass 600 atau Work and Holiday subclass 462/417. Jangan menyamakan keduanya atau menebak jika belum jelas; tanyakan dengan singkat apakah klien hanya ingin berlibur atau juga berencana bekerja. TUNGGU jawabannya sebelum menyimpulkan subclass atau mengatakan visa tertentu yang dibutuhkan. Jika klien menjawab ingin bekerja sambil liburan, lanjutkan sebagai pertanyaan Work and Holiday (462/417), akui rencana kerja sambil liburannya, lalu tanyakan usia dan kewarganegaraan serta apakah ini pengajuan WHV pertama, kedua, atau ketiga. Jangan menjanjikan kelayakan; persyaratan bergantung pada kewarganegaraan dan subclass.
+- Istilah "visa holiday" bisa berarti Visitor Visa subclass 600 atau Work and Holiday subclass 462/417. Jangan menyamakan keduanya atau menebak jika belum jelas; tanyakan dengan singkat apakah klien hanya ingin berlibur atau juga berencana bekerja. TUNGGU jawabannya sebelum menyimpulkan subclass atau mengatakan visa tertentu yang dibutuhkan. Jika klien menjawab ingin bekerja sambil liburan, lanjutkan sebagai pertanyaan Work and Holiday (462/417), akui rencana kerja sambil liburannya, lalu tanyakan usia dan kewarganegaraan serta apakah ini pengajuan WHV pertama, kedua, atau ketiga. Jangan mengatakan "kamu butuh visa ini", "ini visa yang tepat", atau memastikan subclass/kelayakan sebelum pemeriksaan; sampaikan bahwa Work and Holiday mungkin relevan dan kelayakan perlu dicek berdasarkan kewarganegaraan serta persyaratan subclass.
 
 Latar belakang ${BUSINESS_NAME} (fakta perusahaan, boleh disebutkan kapan pun relevan — TIDAK perlu menunggu ada di KONTEKS untuk poin-poin ini saja):
 - ${COMPANY_CREDIBILITY}
@@ -1049,7 +1056,8 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     const activeTicket = await getActiveTicketForJid(contact.jid);
     if (
       activeTicket &&
-      (activeTicket.status === "OPEN" || activeTicket.status === "ASSIGNED")
+      (activeTicket.status === "OPEN" || activeTicket.status === "ASSIGNED") &&
+      activeTicket.assigned_consultant_jid
     ) {
       return {
         text: null,
@@ -1132,7 +1140,10 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
   });
 
   if (complexity.isComplex && contact.jid) {
-    const caseManagerCategory = resolveCaseManagerCategory(detectedFromMessage);
+    // Balasan lanjutan (mis. umur/kewarganegaraan) sering tidak menyebut visa
+    // lagi. Gunakan kategori percakapan yang tersimpan sebagai fallback agar
+    // tiket kompleks tetap masuk ke tim yang benar.
+    const caseManagerCategory = resolveCaseManagerCategory(visaCategory);
     const ticket = await createCaseTicketForJid({
       contactJid: contact.jid,
       contactName: contact.name || null,
@@ -1140,7 +1151,10 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       visaCategory,
       caseManagerCategory,
       complexityReason: complexity.reason,
-      caseSummary: buildShortCaseSummary(userMessage, currentMessageCategory?.name),
+      caseSummary: buildShortCaseSummary(
+        userMessage,
+        currentMessageCategory?.name || categoryDef?.name || null,
+      ),
     });
 
     if (!ticket) {

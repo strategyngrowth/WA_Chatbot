@@ -722,13 +722,22 @@ async function processCombinedMessage(sock, jid, combinedText, pushName) {
 
   // Cek apakah kontak sedang memiliki tiket aktif sebelum mengirim status composing/AI
   const activeTicket = await getActiveTicketForJid(jid);
-  if (activeTicket && (activeTicket.status === "OPEN" || activeTicket.status === "ASSIGNED")) {
+  if (
+    activeTicket &&
+    (activeTicket.status === "OPEN" || activeTicket.status === "ASSIGNED") &&
+    activeTicket.assigned_consultant_jid
+  ) {
     logger.log(
       `[tiket] Pesan dari ${jid} ditahan dari auto-reply AI (tiket=${activeTicket.ticket_code}, status=${activeTicket.status}, assignee=${activeTicket.assigned_consultant_name || activeTicket.assigned_consultant_jid || "-"}).`
     );
     const relevantPayload = formatRelevantClientPayload(combinedText);
     await forwardClientActivityToConsultant(sock, activeTicket, jid, pushName, relevantPayload);
     return;
+  }
+  if (activeTicket && (activeTicket.status === "OPEN" || activeTicket.status === "ASSIGNED")) {
+    logger.warn(
+      `[tiket] Tiket ${activeTicket.ticket_code} aktif tetapi belum punya case manager; pesan ${jid} tetap diteruskan ke chatbot agar tidak tertahan.`
+    );
   }
 
   // Deteksi kasus kompleks hanya dari pesan terbaru (combinedText), bukan dari history/balasan bot
@@ -918,7 +927,11 @@ const GENERIC_FILE_RECEIVED_REPLY = "Terima kasih, file nya sudah kami terima ðŸ
 
 async function processCvDocument(sock, jid, msg, pushName, docInfo) {
   const activeTicket = await getActiveTicketForJid(jid);
-  if (activeTicket && (activeTicket.status === "OPEN" || activeTicket.status === "ASSIGNED")) {
+  if (
+    activeTicket &&
+    (activeTicket.status === "OPEN" || activeTicket.status === "ASSIGNED") &&
+    activeTicket.assigned_consultant_jid
+  ) {
     logger.log(
       `[tiket] File dari ${jid} masuk saat tiket ${activeTicket.ticket_code} aktif -- auto-reply bot ditahan.`
     );
