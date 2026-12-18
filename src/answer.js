@@ -401,8 +401,10 @@ export function isOutOfScopeRequest(userMessage = "", history = []) {
       (IMMIGRATION_SCOPE_PATTERN.test(entry.content || "") ||
         SERVICE_SCOPE_PATTERN.test(entry.content || ""))
   );
-  const isContextualFollowUp =
-    message.length <= 100 && FOLLOW_UP_PATTERN.test(message);
+  const lastHistoryEntry = recentHistory[recentHistory.length - 1];
+  const assistantAskedFollowUp =
+    lastHistoryEntry?.role === "assistant" && /[?？]/.test(lastHistoryEntry.content || "");
+  const isContextualFollowUp = FOLLOW_UP_PATTERN.test(message) || assistantAskedFollowUp;
 
   return !(previousServiceContext && isContextualFollowUp);
 }
