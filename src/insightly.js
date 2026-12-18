@@ -101,10 +101,10 @@ function splitName(name) {
  *
  * @param {object} params
  * @param {string|null} params.name nama pelanggan (dari profil WhatsApp)
- * @param {string|null} params.email alamat email pelanggan (dari deteksi
+ * @param {string} params.email alamat email pelanggan (wajib, dari deteksi
  *   di percakapan -- lihat setContactEmail() di memory.js)
- * @param {string|null} params.phone nomor WhatsApp pelanggan (dari JID,
- *   lihat extractPhoneFromJid())
+ * @param {string} params.phone nomor telepon/WhatsApp pelanggan (wajib,
+ *   dari percakapan atau JID WhatsApp)
  * @param {string} params.summary ringkasan keseluruhan diskusi (SUDAH
  *   dipotong ke LEAD_SUMMARY_MAX_CHARS oleh pemanggil -- lihat
  *   summarizeConversationForLead() di answer.js)
@@ -115,6 +115,13 @@ function splitName(name) {
  *   TIDAK melempar error -- pemanggil tidak perlu try/catch tambahan)
  */
 export async function createInsightlyLead({ name, email, phone, summary, visaCategoryLabel }) {
+  if (!email || !phone) {
+    console.warn(
+      "[insightly] Lead tidak dibuat karena email dan nomor telepon wajib tersedia untuk memperoleh Lead ID.",
+    );
+    return null;
+  }
+
   if (!isInsightlyConfigured()) {
     console.log(
       "[insightly] INSIGHTLY_API_KEY/INSIGHTLY_POD belum diisi di .env -- lead TIDAK dibuat (fitur generate lead otomatis nonaktif)."

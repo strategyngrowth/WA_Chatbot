@@ -1263,6 +1263,10 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
 
   const hasCv = Boolean(contact.cvReceived) || Boolean(extra.cvScreening);
   const hasEmail = Boolean(contact.email);
+  const hasPhone = Boolean(
+    contact.phone ||
+      (contact.jid?.endsWith("@s.whatsapp.net") && extractPhoneFromJid(contact.jid)),
+  );
   const cvEmailGateBlocked = Boolean(categoryDef?.requiresCvAndEmail)
     ? !(hasCv && hasEmail)
     : !hasEmail;
@@ -1340,9 +1344,21 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       ? "Pelanggan menulis dalam BAHASA INGGRIS: balas SEPENUHNYA dalam bahasa Inggris yang natural. JANGAN menyelipkan kata Indonesia apa pun (kak, ya, dong, dst)."
       : "Pelanggan menulis dalam BAHASA INDONESIA: balas SEPENUHNYA dalam Bahasa Indonesia yang natural dan hangat. JANGAN menyelipkan istilah bahasa Inggris (contoh yang DILARANG: job offer, booking, requirement, occupation list, skill, explore, honestly, eligible, apply, background, employer, pathway, update, follow up). Pakai padanannya: tawaran kerja, jadwal konsultasi, syarat, daftar pekerjaan, keahlian, mencari tahu, sejujurnya, memenuhi syarat, mengajukan, latar belakang, perusahaan pemberi kerja, jalur visa, kabar terbaru, tindak lanjut. Yang BOLEH tetap: CV, email, WhatsApp, online, link, RMA, IELTS, PTE, TOEFL, nama resmi visa & nomor subclass.";
 
+  const shouldCollectInsightlyContact =
+    Boolean(effectiveConsultationIntent || contact.qualifiedAt) &&
+    !contact.leadGenerated &&
+    !contact.insightlyLeadId &&
+    (!hasEmail || !hasPhone);
   const holdBookingForEmail = effectiveConsultationIntent && cvEmailGateBlocked && !hasEmail;
   let contactDataText = "";
-  if (holdBookingForEmail && !categoryDef?.requiresCvAndEmail) {
+  if (shouldCollectInsightlyContact) {
+    const missing = [
+      !hasEmail ? "alamat email aktif" : null,
+      !hasPhone ? "nomor telepon/WhatsApp aktif dengan kode negara" : null,
+    ].filter(Boolean);
+    contactDataText =
+      `Untuk membuat Lead ID di Insightly, sistem WAJIB memiliki email dan nomor telepon pelanggan. Periksa seluruh percakapan dan data kontak terlebih dahulu. Data yang sudah ada: email ${hasEmail ? "sudah tercatat" : "belum ditemukan"}, nomor telepon ${hasPhone ? "sudah tercatat" : "belum ditemukan"}. Minta dengan hangat hanya data yang belum ditemukan (${missing.join(" dan ")}); jangan meminta ulang data yang sudah pernah diberikan, jangan menebak atau mengarang data, dan jangan menyebut proses internal atau Lead ID kepada pelanggan.`;
+  } else if (holdBookingForEmail && !categoryDef?.requiresCvAndEmail) {
     contactDataText =
       `Pelanggan ini ingin konsultasi, TAPI alamat email-nya BELUM ada (dihitung otomatis oleh sistem). Kamu SENGAJA TIDAK diberi link jadwal untuk balasan ini, jadi JANGAN sebut atau janjikan link apa pun. Minta dengan hangat alamat email aktifnya (untuk konfirmasi jadwal dan pengiriman dokumen)` +
       (contact.phone ? "" : ", sekalian konfirmasi nomor WhatsApp aktifnya") +
@@ -1455,7 +1471,7 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     }
 
     const qualifiedNowOrBefore = leadEligible || Boolean(contact.qualifiedAt);
-    if (qualifiedNowOrBefore && hasEmail && contact.jid && !contact.leadGenerated) {
+    if (qualifiedNowOrBefore && hasEmail && hasPhone && contact.jid && !contact.leadGenerated) {
       markLeadGenerated(contact.jid);
       const visaCategoryLabel = categoryDef?.name || extra.cvScreening?.category || null;
       maybeGenerateInsightlyLead(contact, visaCategoryLabel, extra.cvScreening || null).catch((err) =>
