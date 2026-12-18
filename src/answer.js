@@ -418,7 +418,7 @@ const COMPLEX_CASE_KEYWORDS = [
 ];
 
 const IMMIGRATION_SCOPE_PATTERN =
-  /\b(?:visa|immigration|immigrant|imigrasi|imigran|migrasi|migration|registered migration agent|migration consultant|konsultan visa|konsultan imigrasi|visa consultant|case manager|subclass|home affairs|dha|sponsor(?:ship)? visa|partner visa|student visa|visitor visa|bridging visa|skilled migration|employer sponsored|working holiday)\b/i;
+  /\b(?:visa|immigration|immigrant|imigrasi|imigran|migrasi|migration|registered migration agent|migration consultant|konsultan visa|konsultan imigrasi|visa consultant|case manager|subclass|home affairs|dha|sponsor(?:ship)? visa|partner visa|student visa|visitor visa|bridging visa|skilled migration|employer sponsored|working holiday|work (?:and|dan) holiday|kerja dan liburan)\b/i;
 const SERVICE_SCOPE_PATTERN =
   /\b(?:cv|resume|onederland|konsultasi|consultation|booking|book|appointment|jadwal|biaya konsultasi|consultation fee|layanan kami|jasa kami|jasa visa|our services|your services|services do you offer|what services|visa services)\b/i;
 const OUT_OF_SCOPE_TOPIC_PATTERN =
@@ -431,7 +431,20 @@ const FOLLOW_UP_PATTERN =
 export function isOutOfScopeRequest(userMessage = "", history = []) {
   const message = normalizeMessageForUnderstanding(userMessage, history).trim();
   if (!message || SIMPLE_GREETING_PATTERN.test(message)) return false;
-  if (OUT_OF_SCOPE_TOPIC_PATTERN.test(message) && !IMMIGRATION_SCOPE_PATTERN.test(message)) {
+  const recentHistory = (history || []).slice(-6);
+  const lastHistoryEntry = recentHistory[recentHistory.length - 1];
+  const assistantAskedFollowUp =
+    lastHistoryEntry?.role === "assistant" && /[?？]/.test(lastHistoryEntry.content || "");
+  const assistantAskedAboutVisaOrTravel =
+    assistantAskedFollowUp &&
+    /\b(?:visa|subclass|work(?:ing)? (?:and|dan) holiday|holiday|liburan|bekerja|wisata|perjalanan)\b/i.test(
+      lastHistoryEntry.content || "",
+    );
+  if (
+    OUT_OF_SCOPE_TOPIC_PATTERN.test(message) &&
+    !IMMIGRATION_SCOPE_PATTERN.test(message) &&
+    !assistantAskedAboutVisaOrTravel
+  ) {
     return true;
   }
   if (
@@ -442,16 +455,13 @@ export function isOutOfScopeRequest(userMessage = "", history = []) {
     return false;
   }
 
-  const recentHistory = (history || []).slice(-6);
-  const previousServiceContext = recentHistory.some(
+  const previousUserServiceContext = recentHistory.some(
     (entry) =>
       entry.role === "user" &&
       (IMMIGRATION_SCOPE_PATTERN.test(entry.content || "") ||
         SERVICE_SCOPE_PATTERN.test(entry.content || ""))
   );
-  const lastHistoryEntry = recentHistory[recentHistory.length - 1];
-  const assistantAskedFollowUp =
-    lastHistoryEntry?.role === "assistant" && /[?？]/.test(lastHistoryEntry.content || "");
+  const previousServiceContext = previousUserServiceContext || assistantAskedAboutVisaOrTravel;
   const isContextualFollowUp = FOLLOW_UP_PATTERN.test(message) || assistantAskedFollowUp;
 
   return !(previousServiceContext && isContextualFollowUp);
@@ -785,7 +795,7 @@ ${returningLine}
 Pemahaman bahasa dan konteks:
 - Pahami pesan terbaru bersama percakapan sebelumnya, termasuk pertanyaan yang baru saja kamu ajukan. Jawaban klien tentang rencana, durasi, tanggal, kota, usia, atau kewarganegaraan tetap bagian dari konsultasi visa meskipun pesan itu panjang atau tidak mengulang kata "visa".
 - Tafsirkan singkatan, bahasa sehari-hari, dan salah ketik yang umum dari konteks. Contohnya, "AU" atau "AUS" berarti Australia dalam konteks visa/perjalanan Australia; "sy", "yg", "gk/ga/nggak", "klo", "krn", "bgt", "udh", "blm", "gmn", "brp", dan "skrg" adalah bentuk santai yang lazim. Jangan mengoreksi atau mempermalukan cara klien menulis.
-- Istilah "visa holiday" bisa berarti Visitor Visa subclass 600 atau Work and Holiday subclass 462/417. Jangan menyamakan keduanya atau menebak jika belum jelas; tanyakan dengan singkat apakah klien hanya ingin berlibur atau juga berencana bekerja.
+- Istilah "visa holiday" bisa berarti Visitor Visa subclass 600 atau Work and Holiday subclass 462/417. Jangan menyamakan keduanya atau menebak jika belum jelas; tanyakan dengan singkat apakah klien hanya ingin berlibur atau juga berencana bekerja. TUNGGU jawabannya sebelum menyimpulkan subclass atau mengatakan visa tertentu yang dibutuhkan. Jika klien menjawab ingin bekerja sambil liburan, lanjutkan sebagai pertanyaan Work and Holiday (462/417), akui rencana kerja sambil liburannya, lalu tanyakan usia dan kewarganegaraan serta apakah ini pengajuan WHV pertama, kedua, atau ketiga. Jangan menjanjikan kelayakan; persyaratan bergantung pada kewarganegaraan dan subclass.
 
 Latar belakang ${BUSINESS_NAME} (fakta perusahaan, boleh disebutkan kapan pun relevan — TIDAK perlu menunggu ada di KONTEKS untuk poin-poin ini saja):
 - ${COMPANY_CREDIBILITY}
