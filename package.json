@@ -7,6 +7,7 @@
   "scripts": {
     "crawl": "node src/crawler.js",
     "start": "node src/main.js",
+    "whatsapp:logout": "node scripts/logout-whatsapp.mjs",
     "acuity:list": "node src/list-acuity-calendars.js",
     "drive:auth": "node src/get-google-refresh-token.js",
     "dashboard:sync": "node src/dashboard-backfill.js",

@@ -553,7 +553,9 @@ npm run crawl -- https://www.onederland.com.au</code></pre>
         </div>
         <div class="card">
           <h3>Logout WhatsApp / ganti nomor</h3>
-          <p style="margin:0; font-size:13.5px; color:var(--text-muted);">Hapus folder <span class="path">auth_session</span>, restart layanannya, lalu scan QR baru lewat log (untuk NSSM, hentikan service sementara dan jalankan <span class="mono">npm start</span> manual dulu untuk scan ulang).</p>
+          <p style="margin:0 0 10px; font-size:13.5px; color:var(--text-muted);">Untuk PM2, jalankan perintah dari folder proyek. Bot akan dihentikan, perangkat tertaut dilepas dari WhatsApp, folder <span class="path">auth_session</span> dibersihkan setelah logout berhasil, lalu bot dinyalakan kembali. Scan QR baru dari log PM2.</p>
+          <pre class="code"><span class="tag">PM2</span><button class="copy-btn" type="button">Salin</button><code>npm run whatsapp:logout</code></pre>
+          <p style="margin:0; font-size:13.5px; color:var(--text-muted);">Perintah ini khusus untuk logout WhatsApp. <span class="mono">pm2 logout</span> hanya mengatur login PM2 Plus. Untuk NSSM, hentikan service lalu jalankan logout lewat prosedur manual.</p>
         </div>
       </section>
 
