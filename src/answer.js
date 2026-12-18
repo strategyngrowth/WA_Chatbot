@@ -49,6 +49,48 @@ const CONSULTATION_LINKS = JSON.parse(
 const VISA_FEES = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/visa-fees.json"), "utf-8"));
 const VISA_FEE_STALE_AFTER_DAYS = 180;
 
+const AUSTRALIA_CONTEXT_PATTERN =
+  /\b(?:visa|immigration|imigrasi|migrasi|migration|holiday|liburan|berlibur|visitor|tourist|australia|australian|perth|sydney|melbourne|brisbane|adelaide|canberra|darwin)\b/i;
+const AUSTRALIA_TRAVEL_INTENT_PATTERN =
+  /\b(?:liburan|berlibur|holiday|wisata|berwisata|tourism|tourist|visitor|kunjungan|berkunjung|visit|travel|trip)\b/i;
+const AUSTRALIA_DESTINATION_PATTERN =
+  /\b(?:australia|perth|sydney|melbourne|brisbane|adelaide|canberra|darwin|gold coast)\b/i;
+
+const COMMON_CHAT_SHORTHANDS = [
+  [/\b(?:gak|gk|ga|nggak|enggak)\b/gi, "tidak"],
+  [/\bsy\b/gi, "saya"],
+  [/\byg\b/gi, "yang"],
+  [/\b(?:klo|kalo)\b/gi, "kalau"],
+  [/\bkrn\b/gi, "karena"],
+  [/\bbgt\b/gi, "banget"],
+  [/\b(?:udh|udah)\b/gi, "sudah"],
+  [/\bblm\b/gi, "belum"],
+  [/\bbln\b/gi, "bulan"],
+  [/\bthn\b/gi, "tahun"],
+  [/\btgl\b/gi, "tanggal"],
+  [/\b(?:gmn|gimana)\b/gi, "bagaimana"],
+  [/\bbrp\b/gi, "berapa"],
+  [/\bskrg\b/gi, "sekarang"],
+  [/\bdgn\b/gi, "dengan"],
+  [/\butk\b/gi, "untuk"],
+];
+
+export function normalizeMessageForUnderstanding(userMessage, history = []) {
+  const message = String(userMessage || "");
+  const conversationText = [message, ...(history || []).map((entry) => entry?.content || "")].join(" ");
+  let normalized = message;
+
+  if (AUSTRALIA_CONTEXT_PATTERN.test(conversationText)) {
+    normalized = normalized.replace(/\b(?:au|aus)\b/gi, "Australia");
+  }
+
+  for (const [pattern, replacement] of COMMON_CHAT_SHORTHANDS) {
+    normalized = normalized.replace(pattern, replacement);
+  }
+
+  return normalized;
+}
+
 function formatVisaFeeForPrompt(userMessage) {
   const lower = userMessage.toLowerCase();
 
@@ -253,7 +295,7 @@ const ASSESSMENT_CHECKLISTS = JSON.parse(
 const WORKING_VISA_SOP = ASSESSMENT_CHECKLISTS.workingVisaSop || null;
 
 export function detectVisaCategory(userMessage) {
-  const lower = userMessage.toLowerCase();
+  const lower = normalizeMessageForUnderstanding(userMessage).toLowerCase();
   for (const [key, category] of Object.entries(ASSESSMENT_CHECKLISTS.categories || {})) {
     const keywords = category.keywords || [];
     if (
@@ -387,12 +429,18 @@ const FOLLOW_UP_PATTERN =
   /\b(?:it|that|this|they|them|those|these|how much|how long|what about|and|also|berapa|biayanya|syaratnya|prosesnya|terus|kalau|bagaimana|jadi|selanjutnya)\b/i;
 
 export function isOutOfScopeRequest(userMessage = "", history = []) {
-  const message = String(userMessage || "").trim();
+  const message = normalizeMessageForUnderstanding(userMessage, history).trim();
   if (!message || SIMPLE_GREETING_PATTERN.test(message)) return false;
   if (OUT_OF_SCOPE_TOPIC_PATTERN.test(message) && !IMMIGRATION_SCOPE_PATTERN.test(message)) {
     return true;
   }
-  if (IMMIGRATION_SCOPE_PATTERN.test(message) || SERVICE_SCOPE_PATTERN.test(message)) return false;
+  if (
+    IMMIGRATION_SCOPE_PATTERN.test(message) ||
+    SERVICE_SCOPE_PATTERN.test(message) ||
+    (AUSTRALIA_TRAVEL_INTENT_PATTERN.test(message) && AUSTRALIA_DESTINATION_PATTERN.test(message))
+  ) {
+    return false;
+  }
 
   const recentHistory = (history || []).slice(-6);
   const previousServiceContext = recentHistory.some(
@@ -734,6 +782,11 @@ function buildSystemPrompt(
 ${nameLine}
 ${returningLine}
 
+Pemahaman bahasa dan konteks:
+- Pahami pesan terbaru bersama percakapan sebelumnya, termasuk pertanyaan yang baru saja kamu ajukan. Jawaban klien tentang rencana, durasi, tanggal, kota, usia, atau kewarganegaraan tetap bagian dari konsultasi visa meskipun pesan itu panjang atau tidak mengulang kata "visa".
+- Tafsirkan singkatan, bahasa sehari-hari, dan salah ketik yang umum dari konteks. Contohnya, "AU" atau "AUS" berarti Australia dalam konteks visa/perjalanan Australia; "sy", "yg", "gk/ga/nggak", "klo", "krn", "bgt", "udh", "blm", "gmn", "brp", dan "skrg" adalah bentuk santai yang lazim. Jangan mengoreksi atau mempermalukan cara klien menulis.
+- Istilah "visa holiday" bisa berarti Visitor Visa subclass 600 atau Work and Holiday subclass 462/417. Jangan menyamakan keduanya atau menebak jika belum jelas; tanyakan dengan singkat apakah klien hanya ingin berlibur atau juga berencana bekerja.
+
 Latar belakang ${BUSINESS_NAME} (fakta perusahaan, boleh disebutkan kapan pun relevan — TIDAK perlu menunggu ada di KONTEKS untuk poin-poin ini saja):
 - ${COMPANY_CREDIBILITY}
 
@@ -978,6 +1031,8 @@ async function maybeGenerateInsightlyLead(contact, visaCategoryLabel, cvScreenin
  * }
  */
 export async function generateAnswer(userMessage, history = [], contact = {}, extra = {}) {
+  const understoodMessage = normalizeMessageForUnderstanding(userMessage, history);
+
   // 1. Jika ada tiket aktif di DB/kontak, jangan balas otomatis dengan AI
   //    (hanya case manager yang di-assign yang menangani selama tiket aktif).
   if (contact.jid) {
@@ -994,7 +1049,7 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     }
   }
 
-  if (!extra.cvScreening && isOutOfScopeRequest(userMessage, history)) {
+  if (!extra.cvScreening && isOutOfScopeRequest(understoodMessage, history)) {
     const customerLang = detectLanguage([userMessage]);
     return {
       text:
@@ -1005,7 +1060,7 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     };
   }
 
-  const relevant = retrieveRelevantChunks(userMessage, 5);
+  const relevant = retrieveRelevantChunks(understoodMessage, 5);
 
   const contextText = relevant
     .map(
@@ -1020,9 +1075,9 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
   let requestedDate = null;
   let feeTableText = null;
   let bookingLinkText = null;
-  const visaFeeText = formatVisaFeeForPrompt(userMessage);
+  const visaFeeText = formatVisaFeeForPrompt(understoodMessage);
 
-  const situationKey = detectVisaSituation(userMessage);
+  const situationKey = detectVisaSituation(understoodMessage);
   const pendingCategoryDef = contact.visaCategory ? ASSESSMENT_CHECKLISTS.categories?.[contact.visaCategory] : null;
   const pendingNeedsCv = Boolean(pendingCategoryDef?.requiresCvAndEmail);
   const resumeBookingAfterEmail =
@@ -1031,17 +1086,17 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     (!pendingNeedsCv || Boolean(contact.cvReceived) || Boolean(extra.cvScreening)) &&
     (!pendingCategoryDef?.sopEnforced || Boolean(contact.workingVisaAssessmentAsked));
   const consultationIntent =
-    detectConsultationIntent(userMessage) ||
+    detectConsultationIntent(understoodMessage) ||
     Boolean(situationKey) ||
     Boolean(extra.cvScreening?.eligible) ||
     resumeBookingAfterEmail;
 
   const customerLang = detectLanguage([
     ...history.filter((m) => m.role === "user").map((m) => m.content),
-    userMessage,
+    understoodMessage,
   ]);
 
-  const detectedFromMessage = detectVisaCategory(userMessage);
+  const detectedFromMessage = detectVisaCategory(understoodMessage);
   const keepSpecific =
     detectedFromMessage === "working-visa-general" &&
     ["skilled-migration", "employer-sponsored"].includes(contact.visaCategory);
@@ -1061,7 +1116,7 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     : null;
 
   // 2. Deteksi apakah kasus terlalu rumit -> open ticket ke case manager
-  const complexity = detectComplexCase(userMessage, {
+  const complexity = detectComplexCase(understoodMessage, {
     visaCategory,
     fallbackCount: extra.fallbackCount || 0,
   });
@@ -1251,7 +1306,7 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       const mentionedRma = detectMentionedRma(userMessage);
 
       if (isAcuityConfigured()) {
-        requestedDate = parseRequestedDate(userMessage);
+        requestedDate = parseRequestedDate(understoodMessage);
         try {
           availability = await getRmaAvailability(requestedDate);
           rmaAvailabilityText = formatAvailabilityForPrompt(availability);
