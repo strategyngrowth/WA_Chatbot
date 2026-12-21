@@ -309,8 +309,8 @@ export async function upsertInsightlyAssessmentNote({ leadId, noteId = null, tit
     VISIBLE_TO: "Everyone",
   };
   const endpoint = numericNoteId
-    ? `${apiBase()}/Notes/${numericNoteId}`
-    : `${apiBase()}/Notes`;
+    ? `${apiBase()}/Notes`
+    : `${apiBase()}/Leads/${numericLeadId}/Notes`;
 
   try {
     const response = await fetch(endpoint, {

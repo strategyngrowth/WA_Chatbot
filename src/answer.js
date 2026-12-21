@@ -31,6 +31,7 @@ import {
   detectFamilyVisaSubtype,
   extractAssessmentUpdates,
   getFamilySupportingDocuments,
+  getAssessmentFormText,
   getMissingAssessmentFields,
   getNextAssessmentQuestion,
 } from "./initial-assessment.js";
@@ -549,8 +550,8 @@ export function isOutOfScopeRequest(userMessage = "", history = []) {
     /\b(?:visa|subclass|work(?:ing)? (?:and|dan) holiday|holiday|liburan|bekerja|wisata|perjalanan)\b/i.test(
       lastHistoryEntry.content || "",
     );
-  const isBriefReplyToAssistantQuestion =
-    assistantAskedFollowUp && message.split(/\s+/).filter(Boolean).length <= 12;
+    const isAnswerToAssistantQuestion =
+      assistantAskedFollowUp && message.split(/\s+/).filter(Boolean).length <= 40;
   if (
     OUT_OF_SCOPE_TOPIC_PATTERN.test(message) &&
     !IMMIGRATION_SCOPE_PATTERN.test(message) &&
@@ -560,7 +561,7 @@ export function isOutOfScopeRequest(userMessage = "", history = []) {
   }
   // Short answers to the assistant's question (including assessment answers)
   // remain in context even when recent user messages omit visa keywords.
-  if (isBriefReplyToAssistantQuestion) return false;
+  if (isAnswerToAssistantQuestion) return false;
   if (
     IMMIGRATION_SCOPE_PATTERN.test(message) ||
     SERVICE_SCOPE_PATTERN.test(message) ||
@@ -644,12 +645,13 @@ function formatAssessmentChecklistForPrompt(categoryKey, hasStrongerIntent, gate
 
   const checklistLines = category.checklist.map((item) => `- ${item}`).join("\n");
 
-  const baseInstruction = `Pelanggan sepertinya membahas jenis visa "${category.name}". CV wajib diminta dalam format PDF. Dokumen pendukung boleh dikirim dalam format PDF, Word, JPG, JPEG, atau PNG. SEBELUM menyimpulkan eligibility pelanggan atau menawarkan konsultasi, lakukan INITIAL ASSESSMENT secara bertahap dengan menggali info berikut (INI PANDUAN INTERNAL UNTUK KAMU, JANGAN ditampilkan sebagai daftar mentah ke pelanggan):
+  const baseInstruction = `Pelanggan sepertinya membahas jenis visa "${category.name}". CV wajib diminta dalam format PDF. Dokumen pendukung boleh dikirim dalam format PDF, Word, JPG, JPEG, atau PNG. SEBELUM menyimpulkan eligibility pelanggan atau menawarkan konsultasi, lakukan INITIAL ASSESSMENT dengan form ringkas berisi semua pertanyaan yang masih belum terjawab dan relevan untuk kategori/subjenis visa ini:
 ${checklistLines}
 
 CARA MENGGALI INFO INI (WAJIB dipatuhi):
 - Cek dulu riwayat percakapan sebelumnya (kalau ada) — kalau beberapa poin di atas sudah pernah disampaikan/ditanyakan, JANGAN tanya ulang, lanjutkan dari yang belum diketahui saja.
-- Tanyakan SECARA BERTAHAP, maksimal 1-2 poin per balasan, dirangkai jadi pertanyaan yang natural dan mengalir seperti obrolan biasa — JANGAN sekaligus menembak semua poin checklist dalam satu pesan seperti formulir/interogasi.
+- Tampilkan semua pertanyaan assessment yang masih belum terjawab sekaligus dalam satu form bernomor. Kelompokkan yang sejenis, gunakan bahasa singkat dan ramah, dan izinkan jawaban dalam satu pesan dengan N/A jika tidak berlaku.
+- Untuk Family Visa, pastikan subtype visa diketahui lebih dulu; setelah itu gunakan hanya pertanyaan yang relevan dengan subtype tersebut.
 - JANGAN menyimpulkan pelanggan "pasti eligible" atau "pasti tidak eligible" untuk visa ini — itu keputusan yang cuma boleh dipastikan RMA lewat konsultasi penuh. Kamu cuma boleh kasih gambaran umum/informasi tingkat tinggi.
 - Kalau pelanggan sudah cerita cukup banyak (sebagian besar poin di atas sudah terjawab), BARU secara natural tawarkan langkah selanjutnya (konsultasi dengan RMA) — bukan di pesan pertama begitu jenis visa disebut.
 - Kalau ada tanda kasus ini urgent/time-sensitive (visa akan/sudah expired, ada tenggat waktu dekat, dst), tetap lakukan pendalaman assessment secukupnya dulu SEBELUM merekomendasikan konsultasi segera — jangan skip assessment sama sekali walau urgent.${
@@ -700,8 +702,8 @@ export function buildInitialAssessmentMessage({ opening, lang, name, hasEmail, h
       ? `After that, please also send ${wants.join(" and ")} here. Your CV must be in PDF format. Supporting documents (passport, degree certificate, English test result, work references) can be PDF, Word, JPG, JPEG, or PNG. 🙏`
       : `Setelah itu, mohon kirimkan juga ${wants.join(" dan ")} di chat ini, CV wajib dalam format PDF. Dokumen pendukung (paspor, ijazah, hasil tes Bahasa Inggris, referensi kerja) boleh dalam format PDF, Word, JPG, JPEG, atau PNG. 🙏`
     : en
-      ? "Thank you, we already have your CV and email. We will continue the assessment step by step. 🙏"
-      : "Terima kasih, CV dan email kakak sudah kami terima. Kita lanjutkan assessment-nya secara bertahap ya. 🙏";
+      ? "Thank you, we already have your CV and email. Please complete the assessment form below so we can review your profile efficiently. 🙏"
+      : "Terima kasih, CV dan email kakak sudah kami terima. Mohon isi form assessment di bawah ini agar kami bisa meninjau profil Anda dengan lebih efisien. 🙏";
   return [intro, generalInfo, askLine, closing].filter(Boolean).join("\n\n");
 }
 
@@ -1564,26 +1566,32 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       } else {
         opening = (await polishReply(opening, customerLang)).text;
       }
+      const assessmentForm = getAssessmentFormText(
+        initialAssessment?.answers || {}, customerLang, assessmentCategory, initialAssessment?.visaSubcategory,
+      );
       text = buildInitialAssessmentMessage({
         opening,
         lang: customerLang,
         name: contact.name,
         hasEmail,
         hasCv,
-        question: nextAssessmentQuestion?.question,
+        question: assessmentForm,
       });
       assessmentComposed = true;
     }
 
     if ((cvEmailGateBlocked || sopAssessmentBlocked) && containsForbiddenBookingLink(text)) {
       if (sopAssessmentBlocked && !wasAssessmentAskedBefore) {
+        const assessmentForm = getAssessmentFormText(
+          initialAssessment?.answers || {}, customerLang, assessmentCategory, initialAssessment?.visaSubcategory,
+        );
         text = buildInitialAssessmentMessage({
           opening: "Terima kasih sudah menghubungi kami!",
           lang: customerLang,
           name: contact.name,
           hasEmail,
           hasCv,
-          question: nextAssessmentQuestion?.question,
+          question: assessmentForm,
         });
       } else {
         const missing = !hasEmail && !hasCv ? "email dan CV dalam format PDF" : !hasEmail ? "alamat email" : "file CV dalam format PDF";
@@ -1660,21 +1668,12 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       const polished = await polishReply(text, customerLang, { feeFacts: feeTableText || undefined });
       text = polished.text;
     }
-    const nextQuestionWasJustAsked = Boolean(
-      nextAssessmentQuestion &&
-        history.slice(-4).some(
-          (entry) =>
-            entry.role === "assistant" &&
-            String(entry.content || "")
-              .toLocaleLowerCase()
-              .includes(nextAssessmentQuestion.question.toLocaleLowerCase()),
-        ),
-    );
-    if (!assessmentComposed && nextAssessmentQuestion && !nextQuestionWasJustAsked) {
+    if (!assessmentComposed && nextAssessmentQuestion) {
+      const formText = getAssessmentFormText(
+        initialAssessment?.answers || {}, customerLang, assessmentCategory, initialAssessment?.visaSubcategory,
+      );
       const acknowledgement = removeGeneratedAssessmentQuestion(text);
-      text = [acknowledgement, nextAssessmentQuestion.question].filter(Boolean).join("\n\n");
-    } else if (!assessmentComposed && nextQuestionWasJustAsked) {
-      text = removeGeneratedAssessmentQuestion(text);
+      text = [acknowledgement, formText].filter(Boolean).join("\n\n");
     }
     if (resumeBookingAfterEmail && bookingLinkText && contact.jid) setBookingPendingEmail(contact.jid, false);
 

@@ -632,6 +632,22 @@ export function getMissingAssessmentFields(answers = {}, category = "gsm_working
   return fields.filter((field) => !isAssessmentFieldComplete(field, answers[field], category, subtype, answers));
 }
 
+export function getAssessmentFormText(answers = {}, lang = "id", category = "gsm_working_visa", subtype = null) {
+  const missing = getMissingAssessmentFields(answers, category, subtype);
+  if (missing.length === 1 && missing[0] === "visa_subcategory") {
+    return familyVisaSubtypeQuestion(lang).question;
+  }
+  const questionMap = category === "family_visa" ? FAMILY_QUESTION_TEXT : QUESTION_TEXT;
+  const questions = missing
+    .map((field) => questionMap[field]?.[lang === "en" ? "en" : "id"])
+    .filter(Boolean);
+  if (!questions.length) return "";
+  const title = lang === "en"
+    ? "Thank you for sharing that 🙏 To help us understand your situation without asking one question at a time, could you answer the questions below in one reply? If something does not apply, you can write ‘None’ or ‘N/A’."
+    : "Terima kasih sudah berbagi 🙏 Supaya kami bisa memahami situasi Anda tanpa bertanya satu per satu, boleh bantu jawab pertanyaan berikut sekaligus? Kalau ada yang tidak sesuai dengan kondisi Anda, cukup tulis “Tidak ada” atau “N/A” ya.";
+  return `${title}\n${questions.map((question, index) => `${index + 1}. ${question}`).join("\n")}`;
+}
+
 export function assessmentCategoryForVisa(visaCategory) {
   if (["partner-family", "family-immigration-matters", "visitor-tourist"].includes(visaCategory)) return "family_visa";
   if (["skilled-migration", "employer-sponsored", "working-visa-general"].includes(visaCategory)) {
