@@ -285,7 +285,50 @@ const CONSULTATION_KEYWORDS = [
 
 function detectConsultationIntent(userMessage) {
   const lower = userMessage.toLowerCase();
-  return CONSULTATION_KEYWORDS.some((k) => lower.includes(k));
+  return CONSULTATION_KEYWORDS.some((k) => matchesKeywordWithMinorTypos(lower, k));
+}
+
+// Fuzzy match whole words in fixed business keywords. We allow one missing,
+// extra, or substituted character in words of at least five characters;
+// short visa codes and short words stay exact to avoid false positives.
+function editDistanceAtMostOne(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  if (i < a.length || j < b.length) edits++;
+  return edits <= 1;
+}
+
+function matchesKeywordWithMinorTypos(text, keyword) {
+  if (text.includes(keyword)) return true;
+  const expected = keyword.toLowerCase().match(/[a-z0-9]+/g) || [];
+  const actual = text.toLowerCase().match(/[a-z0-9]+/g) || [];
+  if (!expected.length || expected.length > actual.length) return false;
+
+  for (let start = 0; start <= actual.length - expected.length; start++) {
+    const matches = expected.every((word, offset) => {
+      const candidate = actual[start + offset];
+      return word === candidate ||
+        (word.length >= 5 && candidate.length >= 5 && editDistanceAtMostOne(word, candidate));
+    });
+    if (matches) return true;
+  }
+  return false;
 }
 
 const ASSESSMENT_CHECKLISTS = JSON.parse(
@@ -304,7 +347,7 @@ export function detectVisaCategory(userMessage) {
         if (/^[a-z0-9]{1,3}$/.test(normalizedKeyword)) {
           return new RegExp(`(?:^|[^a-z0-9])${normalizedKeyword}(?:$|[^a-z0-9])`).test(lower);
         }
-        return lower.includes(normalizedKeyword);
+        return matchesKeywordWithMinorTypos(lower, normalizedKeyword);
       })
     ) {
       return key;
