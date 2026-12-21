@@ -46,6 +46,7 @@ const CHATBOT_LEAD_SOURCE_ID = process.env.INSIGHTLY_CHATBOT_LEAD_SOURCE_ID
   : 3832232;
 const LEAD_CATEGORY_VALUE = process.env.INSIGHTLY_LEAD_CATEGORY_VALUE || "ONE derland Consulting";
 const LEAD_TAG = process.env.INSIGHTLY_LEAD_TAG || "wachatbot";
+let leadCreationQueue = Promise.resolve();
 
 // Batas keras ringkasan diskusi, sesuai permintaan eksplisit pemilik bisnis
 // (2026-11-24): "merangkum keseluruhan diskusi maksimal 5000 karakter".
@@ -114,7 +115,64 @@ function splitName(name) {
  * @returns {Promise<{id: number}|null>} null kalau gagal (sudah di-log,
  *   TIDAK melempar error -- pemanggil tidak perlu try/catch tambahan)
  */
-export async function createInsightlyLead({ name, email, phone, summary, visaCategoryLabel }) {
+function normalizeEmail(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function normalizePhone(value) {
+  return String(value || "").replace(/\D/g, "");
+}
+
+async function searchLeadsByField(fieldName, fieldValue) {
+  const url = new URL(`${apiBase()}/Leads/Search`);
+  url.searchParams.set("field_name", fieldName);
+  url.searchParams.set("field_value", fieldValue);
+  url.searchParams.set("top", "500");
+  const response = await fetch(url, { headers: authHeader() });
+  if (!response.ok) {
+    throw new Error(`Insightly duplicate lookup failed for ${fieldName} (HTTP ${response.status})`);
+  }
+  const records = await response.json();
+  return Array.isArray(records) ? records : [];
+}
+
+async function findExistingLead(email, phone) {
+  const normalizedEmail = normalizeEmail(email);
+  const normalizedPhone = normalizePhone(phone);
+  const candidates = new Map();
+
+  if (normalizedEmail) {
+    for (const lead of await searchLeadsByField("EMAIL", String(email).trim())) {
+      if (normalizeEmail(lead.EMAIL) === normalizedEmail && lead.LEAD_ID) {
+        candidates.set(lead.LEAD_ID, { lead, emailMatch: true, phoneMatch: false });
+      }
+    }
+  }
+
+  if (normalizedPhone) {
+    const variants = [...new Set([String(phone).trim(), normalizedPhone, `+${normalizedPhone}`].filter(Boolean))];
+    for (const variant of variants) {
+      for (const lead of await searchLeadsByField("PHONE", variant)) {
+        const phoneMatches = [lead.PHONE, lead.MOBILE].some(
+          (value) => normalizePhone(value) === normalizedPhone,
+        );
+        if (!phoneMatches || !lead.LEAD_ID) continue;
+        const existing = candidates.get(lead.LEAD_ID);
+        candidates.set(lead.LEAD_ID, {
+          lead,
+          emailMatch: Boolean(existing?.emailMatch),
+          phoneMatch: true,
+        });
+      }
+    }
+  }
+
+  return [...candidates.values()].sort(
+    (a, b) => Number(b.emailMatch && b.phoneMatch) - Number(a.emailMatch && a.phoneMatch),
+  )[0]?.lead || null;
+}
+
+async function createInsightlyLeadOnce({ name, email, phone, summary, visaCategoryLabel }) {
   if (!email || !phone) {
     console.warn(
       "[insightly] Lead tidak dibuat karena email dan nomor telepon wajib tersedia untuk memperoleh Lead ID.",
@@ -126,6 +184,19 @@ export async function createInsightlyLead({ name, email, phone, summary, visaCat
     console.log(
       "[insightly] INSIGHTLY_API_KEY/INSIGHTLY_POD belum diisi di .env -- lead TIDAK dibuat (fitur generate lead otomatis nonaktif)."
     );
+    return null;
+  }
+
+  try {
+    const existing = await findExistingLead(email, phone);
+    if (existing?.LEAD_ID) {
+      console.log(
+        `[insightly] Lead ${existing.LEAD_ID} sudah ada untuk email/nomor yang cocok; pembuatan Lead duplikat dilewati.`,
+      );
+      return existing;
+    }
+  } catch (error) {
+    console.error(`[insightly] Pemeriksaan duplikat gagal; Lead baru tidak dibuat: ${error.message}`);
     return null;
   }
 
@@ -198,6 +269,17 @@ export async function createInsightlyLead({ name, email, phone, summary, visaCat
     console.error("[insightly] Gagal memanggil API Insightly:", err.message);
     return null;
   }
+}
+
+export function createInsightlyLead(params) {
+  const operation = leadCreationQueue
+    .catch(() => {})
+    .then(() => createInsightlyLeadOnce(params));
+  leadCreationQueue = operation.then(
+    () => undefined,
+    () => undefined,
+  );
+  return operation;
 }
 
 export async function upsertInsightlyAssessmentNote({ leadId, noteId = null, title, body }) {

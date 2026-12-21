@@ -481,6 +481,51 @@ const COMPLEX_CASE_KEYWORDS = [
   "admin manusia",
 ];
 
+const NEGATED_COMPLEX_KEYWORD_PREFIX =
+  /(?:\b(?:tidak|belum)\s+(?:(?:pernah|ada)\s+)?(?:mengalami\s+)?|\b(?:never(?:\s+(?:been|had|experienced))?|(?:i|we|you|they|he|she|it)\s+(?:have|has|had)\s+never(?:\s+(?:been|had|experienced))?|no\s+(?:(?:previous|prior|visa|history\s+of)\s+)*))\s*$/i;
+
+function hasUnnegatedComplexKeyword(text, keyword) {
+  const escapedKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = /^[a-z0-9]{1,3}$/i.test(keyword)
+    ? new RegExp(`(?:^|[^a-z0-9])${escapedKeyword}(?=$|[^a-z0-9])`, "gi")
+    : new RegExp(escapedKeyword, "gi");
+  let match;
+  while ((match = pattern.exec(text))) {
+    const precedingText = text.slice(Math.max(0, match.index - 60), match.index);
+    if (!NEGATED_COMPLEX_KEYWORD_PREFIX.test(precedingText)) return true;
+    if (!match[0].length) pattern.lastIndex += 1;
+  }
+  return false;
+}
+
+const ASSESSMENT_RISK_KEYWORDS = {
+  visa_refusal: ["refusal", "refused", "ditolak", "penolakan"],
+  visa_cancellation: ["cancellation", "cancelled", "dibatalkan"],
+  overstay: ["overstay"],
+  breach_of_visa_conditions: [
+    "melanggar kondisi visa",
+    "melanggar syarat visa",
+    "breached my visa conditions",
+    "breached a visa condition",
+    "bekerja tanpa izin",
+    "worked without permission",
+  ],
+  character_issue: [
+    "criminal charge",
+    "didakwa pidana",
+    "gagal character test",
+    "failed the character test",
+  ],
+};
+
+function isExplicitNo(value) {
+  return /^(?:tidak|belum|no|never|n\/a|tidak berlaku|not applicable)\b/i.test(String(value || "").trim());
+}
+
+function isExplicitYes(value) {
+  return /^(?:ya|yes)\b/i.test(String(value || "").trim());
+}
+
 const IMMIGRATION_SCOPE_PATTERN =
   /\b(?:visa|immigration|immigrant|imigrasi|imigran|migrasi|migration|registered migration agent|migration consultant|konsultan visa|konsultan imigrasi|visa consultant|case manager|subclass|home affairs|dha|sponsor(?:ship)? visa|partner visa|student visa|visitor visa|bridging visa|skilled migration|employer sponsored|working holiday|work (?:and|dan) holiday|kerja dan liburan)\b/i;
 const SERVICE_SCOPE_PATTERN =
@@ -540,32 +585,33 @@ export function isOutOfScopeRequest(userMessage = "", history = []) {
  * Deteksi apakah kasus pelanggan terlalu rumit sehingga perlu di-open ticket
  * dan dialihkan ke case manager.
  */
-export function detectComplexCase(userMessage = "", { visaCategory = null, fallbackCount = 0 } = {}) {
-  const lower = String(userMessage || "").toLowerCase();
+export function detectComplexCase(
+  userMessage = "",
+  { history = [], assessmentAnswers = {}, fallbackCount = 0 } = {},
+) {
+  const previousClientMessages = (history || [])
+    .filter((entry) => entry?.role === "user")
+    .map((entry) => String(entry.content || ""));
+  let lower = [...previousClientMessages, String(userMessage || "")].join("\n").toLowerCase();
 
-  const matchedKeyword = COMPLEX_CASE_KEYWORDS.find((kw) => {
-    // Singkatan seperti ART/AAT/S48 harus cocok sebagai token tersendiri.
-    // Pencarian substring membuat kata biasa "saat" memicu keyword "aat".
-    if (/^[a-z0-9]{1,3}$/i.test(kw)) {
-      return new RegExp(`(?:^|[^a-z0-9])${kw}(?:$|[^a-z0-9])`, "i").test(lower);
+  for (const [field, keywords] of Object.entries(ASSESSMENT_RISK_KEYWORDS)) {
+    const answer = assessmentAnswers?.[field];
+    if (isExplicitYes(answer)) {
+      return { isComplex: true, reason: `ASSESSMENT_RISK:${field}` };
     }
-    return lower.includes(kw);
-  });
+    if (isExplicitNo(answer) && !keywords.some((keyword) => hasUnnegatedComplexKeyword(String(userMessage || "").toLowerCase(), keyword))) {
+      for (const keyword of keywords) {
+        const escapedKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        lower = lower.replace(new RegExp(escapedKeyword, "gi"), " ");
+      }
+    }
+  }
+
+  const matchedKeyword = COMPLEX_CASE_KEYWORDS.find((kw) => hasUnnegatedComplexKeyword(lower, kw));
   if (matchedKeyword) {
     return {
       isComplex: true,
       reason: `KEYWORD_COMPLEX:${matchedKeyword}`,
-    };
-  }
-
-  if (
-    visaCategory === "refusal-cancellation-overstay" &&
-    detectVisaCategory(userMessage) === "refusal-cancellation-overstay" &&
-    lower.trim().length > 15
-  ) {
-    return {
-      isComplex: true,
-      reason: "HIGH_RISK_CATEGORY:refusal-cancellation-overstay",
     };
   }
 
@@ -579,9 +625,17 @@ export function detectComplexCase(userMessage = "", { visaCategory = null, fallb
   return { isComplex: false, reason: null };
 }
 
-export function buildShortCaseSummary(currentMessage = "", visaCategoryLabel = null) {
+export function buildShortCaseSummary(currentMessage = "", visaCategoryLabel = null, history = []) {
   const header = visaCategoryLabel ? `[Kategori: ${visaCategoryLabel}] ` : "";
-  return `${header}User: ${String(currentMessage || "").trim()}`.slice(0, 1500);
+  const recentConversation = [
+    ...(history || []).slice(-10),
+    { role: "user", content: currentMessage },
+  ]
+    .filter((entry) => entry?.role === "user" || entry?.role === "assistant")
+    .map((entry) => `${entry.role === "user" ? "Klien" : "Bot"}: ${String(entry.content || "").trim()}`)
+    .filter((entry) => !entry.endsWith(": "))
+    .join("\n");
+  return `${header}${recentConversation}`.slice(0, 1500);
 }
 
 function formatAssessmentChecklistForPrompt(categoryKey, hasStrongerIntent, gateStatus) {
@@ -872,6 +926,7 @@ ${returningLine}
 
 Pemahaman bahasa dan konteks:
 - Pahami pesan terbaru bersama percakapan sebelumnya, termasuk pertanyaan yang baru saja kamu ajukan. Jawaban klien tentang rencana, durasi, tanggal, kota, usia, atau kewarganegaraan tetap bagian dari konsultasi visa meskipun pesan itu panjang atau tidak mengulang kata "visa".
+- Gunakan jawaban assessment yang sudah tercatat sebagai konteks kumulatif. Jangan menafsirkan satu kata secara terpisah dari pertanyaan dan jawaban klien sebelumnya, dan jangan meminta ulang data yang sudah jelas.
 - Tafsirkan singkatan, bahasa sehari-hari, dan salah ketik yang umum dari konteks. Contohnya, "AU" atau "AUS" berarti Australia dalam konteks visa/perjalanan Australia; "sy", "yg", "gk/ga/nggak", "klo", "krn", "bgt", "udh", "blm", "gmn", "brp", dan "skrg" adalah bentuk santai yang lazim. Jangan mengoreksi atau mempermalukan cara klien menulis.
 - Istilah "visa holiday" bisa berarti Visitor Visa subclass 600 atau Work and Holiday subclass 462/417. Jangan menyamakan keduanya atau menebak jika belum jelas; tanyakan dengan singkat apakah klien hanya ingin berlibur atau juga berencana bekerja. TUNGGU jawabannya sebelum menyimpulkan subclass atau mengatakan visa tertentu yang dibutuhkan. Jika klien menjawab ingin bekerja sambil liburan, lanjutkan sebagai pertanyaan Work and Holiday (462/417), akui rencana kerja sambil liburannya, lalu tanyakan usia dan kewarganegaraan serta apakah ini pengajuan WHV pertama, kedua, atau ketiga. Jangan mengatakan "kamu butuh visa ini", "ini visa yang tepat", atau memastikan subclass/kelayakan sebelum pemeriksaan; sampaikan bahwa Work and Holiday mungkin relevan dan kelayakan perlu dicek berdasarkan kewarganegaraan serta persyaratan subclass.
 
@@ -1095,6 +1150,7 @@ async function maybeGenerateInsightlyLead(contact, visaCategoryLabel, cvScreenin
     });
     if (created?.LEAD_ID) {
       setInsightlyLeadId(contact.jid, created.LEAD_ID);
+      markLeadGenerated(contact.jid);
       const latestContact = getContactContext(contact.jid);
       if (latestContact.initialAssessment) {
         await syncCompleteInitialAssessment({
@@ -1216,54 +1272,6 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     ? ASSESSMENT_CHECKLISTS.categories?.[detectedFromMessage]
     : null;
 
-  // 2. Deteksi apakah kasus terlalu rumit -> open ticket ke case manager
-  const complexity = detectComplexCase(understoodMessage, {
-    visaCategory,
-    fallbackCount: extra.fallbackCount || 0,
-  });
-
-  if (complexity.isComplex && contact.jid) {
-    // Balasan lanjutan (mis. umur/kewarganegaraan) sering tidak menyebut visa
-    // lagi. Gunakan kategori percakapan yang tersimpan sebagai fallback agar
-    // tiket kompleks tetap masuk ke tim yang benar.
-    const caseManagerCategory = resolveCaseManagerCategory(visaCategory);
-    const ticket = await createCaseTicketForJid({
-      contactJid: contact.jid,
-      contactName: contact.name || null,
-      insightlyLeadId: contact.insightlyLeadId || null,
-      visaCategory,
-      caseManagerCategory,
-      complexityReason: complexity.reason,
-      caseSummary: buildShortCaseSummary(
-        userMessage,
-        currentMessageCategory?.name || categoryDef?.name || null,
-      ),
-    });
-
-    if (!ticket) {
-      return {
-        text:
-          customerLang === "en"
-            ? "Sorry, I could not open a support ticket right now. Please try again shortly or contact our team directly."
-            : "Maaf, tiket belum dapat dibuat saat ini karena sistem sedang tidak tersedia. Silakan coba beberapa saat lagi atau hubungi tim kami secara langsung.",
-      };
-    }
-
-    const ticketCode = ticket.ticket_code;
-    const assignedToCaseManager = Boolean(ticket.assigned_consultant_jid);
-    return {
-      text:
-        customerLang === "en"
-          ? assignedToCaseManager
-            ? `Thank you for sharing your situation. Because your case involves complex details, I have opened ticket *${ticketCode}* and routed it to our case manager. Only your assigned case manager will handle this thread until it is resolved, after which assistant mode will resume automatically.`
-            : `Thank you for sharing your situation. I have opened ticket *${ticketCode}* for review by our team. It has not yet been assigned to a case manager; we will follow up once the right team has been identified.`
-          : assignedToCaseManager
-            ? `Terima kasih sudah menjelaskan situasinya ya. Karena kasus ini cukup kompleks, saya sudah buatkan tiket *${ticketCode}* dan meneruskannya ke case manager kami. Selama tiket aktif, penanganan dilakukan oleh case manager yang ditugaskan, dan setelah selesai akan dialihkan kembali ke asisten bot.`
-            : `Terima kasih sudah menjelaskan situasinya ya. Tiket *${ticketCode}* sudah dibuat untuk ditinjau oleh tim kami. Tiket ini belum diteruskan ke case manager karena kategorinya perlu dipastikan terlebih dahulu. Tim kami akan menindaklanjuti setelah peninjauan.`,
-      ticketOpened: ticket,
-    };
-  }
-
   const assessmentCategory = assessmentCategoryForVisa(visaCategory);
   let initialAssessment = contact.initialAssessment || null;
   let nextAssessmentQuestion = null;
@@ -1353,9 +1361,58 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
         )}.${assessmentCategory === "family_visa" ? ` Dokumen pendukung untuk subtype ini: ${JSON.stringify(
           getFamilySupportingDocuments(visaSubcategory)
         )}. Minta dokumen secara terpisah; dokumen tidak menentukan kelengkapan jawaban. Dokumen pendukung boleh PDF, Word, JPG, JPEG, atau PNG.` : ""} Masih ada ${missingAssessmentFields.length} field yang belum lengkap. Jangan mengarang atau menyimpulkan jawaban. Jangan menampilkan semua field sebagai formulir. Jangan bertanya ulang jika jawaban sudah tercatat. Sistem akan menambahkan satu pertanyaan assessment berikut di akhir balasan: "${nextAssessmentQuestion.question}". Jangan menulis pertanyaan assessment lain di balasan ini.`
-      : `Kategori assessment ${assessmentCategory}${visaSubcategory ? ` (${visaSubcategory})` : ""}.${assessmentCategory === "family_visa" ? ` Dokumen pendukung yang perlu diminta terpisah: ${JSON.stringify(
+      : `Kategori assessment ${assessmentCategory}${visaSubcategory ? ` (${visaSubcategory})` : ""}. Jawaban yang sudah tercatat dari seluruh percakapan klien: ${JSON.stringify(
+          Object.fromEntries(Object.entries(answers).filter(([, value]) => value !== null))
+        )}.${assessmentCategory === "family_visa" ? ` Dokumen pendukung yang perlu diminta terpisah: ${JSON.stringify(
           getFamilySupportingDocuments(visaSubcategory)
         )}. Dokumen pendukung boleh PDF, Word, JPG, JPEG, atau PNG. Dokumen tidak menentukan kelengkapan jawaban.` : ""} Jangan menanyakan ulang field assessment atau mengklaim bahwa data telah dikirim ke RMA jika Lead ID belum tersedia. Assessment ini hanya untuk Note Initial Assessment, bukan Meeting Summary atau draft LOA.`;
+  }
+
+  // Assess complexity only after extracting the client's latest structured
+  // answers, using their full client-side history rather than an isolated turn.
+  const complexity = detectComplexCase(userMessage, {
+    history,
+    assessmentAnswers: initialAssessment?.answers || {},
+    fallbackCount: extra.fallbackCount || 0,
+  });
+  if (complexity.isComplex && contact.jid) {
+    const caseManagerCategory = resolveCaseManagerCategory(visaCategory);
+    const ticket = await createCaseTicketForJid({
+      contactJid: contact.jid,
+      contactName: contact.name || null,
+      insightlyLeadId: contact.insightlyLeadId || null,
+      visaCategory,
+      caseManagerCategory,
+      complexityReason: complexity.reason,
+      caseSummary: buildShortCaseSummary(
+        userMessage,
+        currentMessageCategory?.name || categoryDef?.name || null,
+        history,
+      ),
+    });
+
+    if (!ticket) {
+      return {
+        text:
+          customerLang === "en"
+            ? "I’m sorry, I couldn’t open a review ticket just now. Our team can help you with the next step shortly."
+            : "Terima kasih sudah menjelaskan situasinya. Saya akan minta tim kami meninjau detail ini dan membantu menentukan langkah selanjutnya.",
+      };
+    }
+
+    const ticketCode = ticket.ticket_code;
+    const assignedToCaseManager = Boolean(ticket.assigned_consultant_jid);
+    return {
+      text:
+        customerLang === "en"
+          ? assignedToCaseManager
+            ? `Thank you for explaining that. I’ve asked our case manager to review the details under ticket *${ticketCode}*. They’ll follow up with you about the next step.`
+            : `Thank you for explaining that. I’ve asked our team to review the details under ticket *${ticketCode}* and follow up with you about the next step.`
+          : assignedToCaseManager
+            ? `Terima kasih sudah menjelaskan detailnya. Saya sudah minta case manager kami meninjau melalui tiket *${ticketCode}*. Mereka akan menghubungi Anda untuk membahas langkah selanjutnya.`
+            : `Terima kasih sudah menjelaskan detailnya. Saya sudah minta tim kami meninjau melalui tiket *${ticketCode}* dan menghubungi Anda untuk membahas langkah selanjutnya.`,
+      ticketOpened: ticket,
+    };
   }
 
   const hasCv = Boolean(contact.cvReceived) || Boolean(extra.cvScreening);
@@ -1573,9 +1630,8 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       hasEmail &&
       hasPhone &&
       contact.jid &&
-      !contact.leadGenerated
+      (!contact.leadGenerated || !contact.insightlyLeadId)
     ) {
-      markLeadGenerated(contact.jid);
       const visaCategoryLabel = categoryDef?.name || extra.cvScreening?.category || null;
       maybeGenerateInsightlyLead(contact, visaCategoryLabel, extra.cvScreening || null).catch((err) =>
         console.error(`[insightly] Gagal generate Lead untuk ${contact.jid}:`, err.message)
