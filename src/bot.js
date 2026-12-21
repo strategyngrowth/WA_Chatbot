@@ -1054,12 +1054,21 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
   }
 
   if (!classification.isCv) {
+    const { email } = getContactContext(jid);
+    const followUp = email
+      ? "File ini belum terdeteksi sebagai CV. Kalau Anda sudah mengirim CV, mohon kirim ulang dalam format PDF atau Word agar bisa kami periksa."
+      : "File ini belum terdeteksi sebagai CV. Kalau Anda sudah mengirim CV, mohon kirim ulang dalam format PDF atau Word agar bisa kami periksa. Selain itu, boleh kirim alamat email aktif Anda ya; email dan CV diperlukan sebelum kami lanjut ke konsultasi. 🙏";
     recordExchange(jid, {
       name: pushName,
       userMessage: `(mengirim file: ${docInfo.fileName} -- bukan CV, jenis: ${classification.documentType})`,
-      botReply: GENERIC_FILE_RECEIVED_REPLY,
+      botReply: `${GENERIC_FILE_RECEIVED_REPLY}\n\n${followUp}`,
     });
-    logger.log(`[keluar] ${jid}: (balasan generik sudah dikirim di awal, tidak dikirim ulang)`);
+    try {
+      await sock.sendMessage(jid, { text: followUp });
+      logger.log(`[keluar] ${jid}: ${followUp}`);
+    } catch (err) {
+      logger.error(`[cv] Gagal mengirim tindak lanjut dokumen untuk ${jid}:`, err);
+    }
     return;
   }
 
@@ -1106,8 +1115,16 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
     const answerResult = await generateAnswer("(Pelanggan mengirim file CV.)", history, contact, {
       cvScreening: { ...screening, category },
     });
-    const reply = typeof answerResult === "string" ? answerResult : answerResult?.text;
-    if (!reply) return;
+    let reply = typeof answerResult === "string" ? answerResult : answerResult?.text;
+    if (!reply) {
+      reply = "Terima kasih, CV-nya sudah kami terima. Tim kami akan mengeceknya lebih lanjut ya.";
+    }
+    // Jangan bergantung pada model untuk mengingat syarat email yang wajib.
+    // CV tetap bisa diterima/disaring, tetapi klien perlu tahu data apa yang
+    // masih kurang sebelum percakapan dapat dilanjutkan ke konsultasi.
+    if (!email && !/alamat email|email aktif|email Anda/i.test(reply)) {
+      reply += "\n\nBoleh kirim alamat email aktif Anda juga ya? Email dan CV diperlukan sebelum kami lanjut ke konsultasi. 🙏";
+    }
 
     recordExchange(jid, {
       name: pushName,
