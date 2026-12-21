@@ -1115,7 +1115,19 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     }
   }
 
-  if (!extra.cvScreening && isOutOfScopeRequest(understoodMessage, history)) {
+  const assessmentInProgress = Boolean(
+    contact.initialAssessment?.category &&
+      getMissingAssessmentFields(
+        contact.initialAssessment.answers,
+        contact.initialAssessment.category,
+        contact.initialAssessment.visaSubcategory,
+      ).length > 0,
+  );
+  if (
+    !extra.cvScreening &&
+    !assessmentInProgress &&
+    isOutOfScopeRequest(understoodMessage, history)
+  ) {
     const customerLang = detectLanguage([userMessage]);
     return {
       text:
