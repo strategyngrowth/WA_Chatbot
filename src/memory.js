@@ -124,6 +124,15 @@ export function getContactContext(jid) {
   const contact = loadContact(jid);
   const recent = contact.messages.slice(-MAX_CONTEXT_MESSAGES);
   const history = recent.map((m) => ({ role: m.role, content: m.content }));
+  const uploadedDocumentTypes = new Set(contact.uploadedDocumentTypes || []);
+  // Older bot versions recorded the received file in chat history but only
+  // marked its type after a successful Drive upload. Recover those types so a
+  // Drive OAuth outage does not cause the client to be asked for the same file.
+  for (const message of contact.messages) {
+    if (message.role !== "user") continue;
+    const match = String(message.content || "").match(/-- bukan CV, jenis: ([a-z-]+)/i);
+    if (match) uploadedDocumentTypes.add(match[1].toLowerCase());
+  }
   return {
     name: contact.name,
     history,
@@ -142,7 +151,7 @@ export function getContactContext(jid) {
     leadGenerated: Boolean(contact.leadGeneratedAt),
     // Daftar jenis dokumen yang SUDAH diupload kontak ini -- lihat catatan
     // di emptyContact() di atas & markDocumentUploaded() di bawah.
-    uploadedDocumentTypes: contact.uploadedDocumentTypes || [],
+    uploadedDocumentTypes: [...uploadedDocumentTypes],
     // Kategori visa tersimpan -- lihat catatan di emptyContact() di atas.
     visaCategory: contact.visaCategory || null,
     phone: contact.phone || null,
@@ -195,7 +204,7 @@ export function setContactVisaCategory(jid, categoryKey) {
  * tertentu (hasil klasifikasi otomatis -- "cv", "passport",
  * "ijazah-sertifikat", "surat-referensi", "dokumen-visa", "ktp", "foto",
  * "lainnya", dst, lihat src/cv-screening.js). Dipanggil dari bot.js setiap
- * kali upload ke Google Drive berhasil. Disimpan sebagai daftar jenis UNIK
+ * kali file diterima dan diklasifikasikan. Disimpan sebagai daftar jenis UNIK
  * (bukan dihitung berapa kali) -- cukup untuk menjawab "sudah pernah kirim
  * jenis dokumen ini atau belum", yang dipakai formatMissingDocumentsForPrompt()
  * di src/answer.js untuk mengingatkan dokumen WAJIB yang masih kurang.

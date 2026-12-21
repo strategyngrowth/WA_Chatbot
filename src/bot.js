@@ -1043,6 +1043,10 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
     `[cv] Klasifikasi dokumen dari ${jid}: isCv=${classification.isCv}, jenis=${classification.documentType}. Alasan: ${classification.reasoning}`
   );
 
+  const trackedDocumentType =
+    classification.documentType === "cv" && !classification.isCv
+      ? "lainnya"
+      : classification.documentType;
   if (isDriveConfigured()) {
     try {
       const uploadResult = await uploadDocumentToDrive({
@@ -1051,19 +1055,10 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
         buffer,
         fileName: docInfo.fileName,
         mimeType: docInfo.mimeType,
-        documentType:
-          classification.documentType === "cv" && !classification.isCv
-            ? "lainnya"
-            : classification.documentType,
+        documentType: trackedDocumentType,
       });
       logger.log(
         `[cv] Dokumen dari ${jid} berhasil diupload ke Drive sebagai "${uploadResult.fileName}": ${uploadResult.webViewLink || uploadResult.fileId}`
-      );
-      markDocumentUploaded(
-        jid,
-        classification.documentType === "cv" && !classification.isCv
-          ? "lainnya"
-          : classification.documentType
       );
     } catch (err) {
       logger.error(`[cv] Gagal upload dokumen dari ${jid} ke Google Drive (lanjut proses tanpa upload):`, err);
@@ -1071,6 +1066,10 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
   } else {
     logger.warn("[cv] Google Drive belum dikonfigurasi (lihat README) -- dokumen tidak diupload, hanya discreening.");
   }
+
+  // Catat penerimaan WhatsApp secara terpisah dari keberhasilan penyimpanan
+  // Drive agar kegagalan OAuth tidak membuat dokumen terus diminta ulang.
+  markDocumentUploaded(jid, trackedDocumentType);
 
   if (!classification.isCv) {
     const { email, cvReceived } = getContactContext(jid);

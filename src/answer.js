@@ -254,6 +254,7 @@ const CONSULTATION_FALLBACK_URL =
 const COMPANY_CREDIBILITY = `${BUSINESS_NAME} sudah beroperasi sejak tahun 2009 (15+ tahun pengalaman di bidang migrasi/visa Australia), sudah membantu banyak klien mendapatkan visa yang mereka inginkan, termasuk berpengalaman menangani kasus-kasus yang rumit/kompleks, dan pernah berhasil membantu klien yang visanya sempat DITOLAK (refused) untuk akhirnya GRANTED lewat penanganan ulang yang tepat oleh RMA (Registered Migration Agent) kami.`;
 
 const CONSULTATION_KEYWORDS = [
+  "konsul",
   "konsultasi",
   "consultation",
   "booking",
@@ -339,6 +340,16 @@ function removeGeneratedAssessmentQuestion(text) {
   const beforeQuestion = String(text).slice(0, questionIndex);
   const sentenceEnd = Math.max(beforeQuestion.lastIndexOf(". "), beforeQuestion.lastIndexOf("! "));
   return sentenceEnd >= 0 ? beforeQuestion.slice(0, sentenceEnd + 1).trim() : "";
+}
+
+function enforceCvPdfOnly(text) {
+  return String(text || "").replace(/[^.!?\n]*\b(?:CV|resume)\b[^.!?\n]*/gi, (segment) =>
+    segment
+      .replace(/\bPDF\s*(?:\/|atau|or)\s*(?:Microsoft\s+)?Word\b/gi, "PDF")
+      .replace(/\bWord\s*(?:\/|atau|or)\s*PDF\b/gi, "PDF")
+      .replace(/\b(?:dalam|in) format Word\b/gi, (phrase) => phrase.toLowerCase().startsWith("dalam") ? "dalam format PDF" : "in PDF format")
+      .replace(/\bWord format\b/gi, "PDF format")
+  );
 }
 
 const ASSESSMENT_CHECKLISTS = JSON.parse(
@@ -473,7 +484,7 @@ const COMPLEX_CASE_KEYWORDS = [
 const IMMIGRATION_SCOPE_PATTERN =
   /\b(?:visa|immigration|immigrant|imigrasi|imigran|migrasi|migration|registered migration agent|migration consultant|konsultan visa|konsultan imigrasi|visa consultant|case manager|subclass|home affairs|dha|sponsor(?:ship)? visa|partner visa|student visa|visitor visa|bridging visa|skilled migration|employer sponsored|working holiday|work (?:and|dan) holiday|kerja dan liburan)\b/i;
 const SERVICE_SCOPE_PATTERN =
-  /\b(?:cv|resume|onederland|konsultasi|consultation|booking|book|appointment|jadwal|biaya konsultasi|consultation fee|layanan kami|jasa kami|jasa visa|our services|your services|services do you offer|what services|visa services)\b/i;
+  /\b(?:cv|resume|onederland|rma|registered migration agent|konsul(?:tasi|tan)?|consultation|booking|book|appointment|jadwal|biaya konsultasi|consultation fee|layanan kami|jasa kami|jasa visa|our services|your services|services do you offer|what services|visa services)\b/i;
 const OUT_OF_SCOPE_TOPIC_PATTERN =
   /\b(?:flight|airfare|hotel|accommodation|pesawat|tiket pesawat|booking hotel|hotel booking|pesan tiket|pemesanan tiket|pemesanan hotel|ticket booking|(?:book|booking|reserve|purchase|buy|pesan).{0,30}\b(?:tickets?|tiket)\b|lowongan kerja|cari kerja|mencari kerja|mencari pekerjaan|cari lowongan|looking for jobs?|job vacancy|job search|recruitment|rekrutmen|tax(?:ation)?|tax advice|tax return|pajak|lawyer|attorney|pengacara|legal|law\b|hukum|contract|court|lawsuit|civil dispute|programming|coding|software development|technical support|marketing|sales|commercial|website development|business plan|curhat|obrolan umum|small talk|my favorite|what do you think about me|how are you|how.s your day|what.s up)\b/i;
 const SIMPLE_GREETING_PATTERN =
@@ -1557,7 +1568,13 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
     }
 
     const qualifiedNowOrBefore = leadEligible || Boolean(contact.qualifiedAt);
-    if (qualifiedNowOrBefore && hasEmail && hasPhone && contact.jid && !contact.leadGenerated) {
+    if (
+      qualifiedNowOrBefore &&
+      hasEmail &&
+      hasPhone &&
+      contact.jid &&
+      !contact.leadGenerated
+    ) {
       markLeadGenerated(contact.jid);
       const visaCategoryLabel = categoryDef?.name || extra.cvScreening?.category || null;
       maybeGenerateInsightlyLead(contact, visaCategoryLabel, extra.cvScreening || null).catch((err) =>
@@ -1587,14 +1604,26 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       const polished = await polishReply(text, customerLang, { feeFacts: feeTableText || undefined });
       text = polished.text;
     }
-    if (!assessmentComposed && nextAssessmentQuestion) {
+    const nextQuestionWasJustAsked = Boolean(
+      nextAssessmentQuestion &&
+        history.slice(-4).some(
+          (entry) =>
+            entry.role === "assistant" &&
+            String(entry.content || "")
+              .toLocaleLowerCase()
+              .includes(nextAssessmentQuestion.question.toLocaleLowerCase()),
+        ),
+    );
+    if (!assessmentComposed && nextAssessmentQuestion && !nextQuestionWasJustAsked) {
       const acknowledgement = removeGeneratedAssessmentQuestion(text);
       text = [acknowledgement, nextAssessmentQuestion.question].filter(Boolean).join("\n\n");
+    } else if (!assessmentComposed && nextQuestionWasJustAsked) {
+      text = removeGeneratedAssessmentQuestion(text);
     }
     if (resumeBookingAfterEmail && bookingLinkText && contact.jid) setBookingPendingEmail(contact.jid, false);
 
     return {
-      text: sanitizeForWhatsApp(text) || FALLBACK_MESSAGE,
+      text: sanitizeForWhatsApp(enforceCvPdfOnly(text)) || FALLBACK_MESSAGE,
       suppressedByTicket: false,
     };
   } catch (err) {
