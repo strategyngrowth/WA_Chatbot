@@ -483,6 +483,8 @@ export function isOutOfScopeRequest(userMessage = "", history = []) {
     /\b(?:visa|subclass|work(?:ing)? (?:and|dan) holiday|holiday|liburan|bekerja|wisata|perjalanan)\b/i.test(
       lastHistoryEntry.content || "",
     );
+  const isBriefReplyToAssistantQuestion =
+    assistantAskedFollowUp && message.split(/\s+/).filter(Boolean).length <= 12;
   if (
     OUT_OF_SCOPE_TOPIC_PATTERN.test(message) &&
     !IMMIGRATION_SCOPE_PATTERN.test(message) &&
@@ -490,6 +492,9 @@ export function isOutOfScopeRequest(userMessage = "", history = []) {
   ) {
     return true;
   }
+  // Short answers to the assistant's question (including assessment answers)
+  // remain in context even when recent user messages omit visa keywords.
+  if (isBriefReplyToAssistantQuestion) return false;
   if (
     IMMIGRATION_SCOPE_PATTERN.test(message) ||
     SERVICE_SCOPE_PATTERN.test(message) ||
@@ -1558,7 +1563,11 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       const polished = await polishReply(text, customerLang, { feeFacts: feeTableText || undefined });
       text = polished.text;
     }
-    if (!assessmentComposed && nextAssessmentQuestion) {
+    if (
+      !assessmentComposed &&
+      nextAssessmentQuestion &&
+      !text.toLocaleLowerCase().includes(nextAssessmentQuestion.question.toLocaleLowerCase())
+    ) {
       text = `${text}\n\n${nextAssessmentQuestion.question}`;
     }
     if (resumeBookingAfterEmail && bookingLinkText && contact.jid) setBookingPendingEmail(contact.jid, false);
