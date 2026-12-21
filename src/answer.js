@@ -331,6 +331,16 @@ function matchesKeywordWithMinorTypos(text, keyword) {
   return false;
 }
 
+function removeGeneratedAssessmentQuestion(text) {
+  const questionIndex = String(text || "").search(/[?ï¼Ÿ]/);
+  if (questionIndex < 0) return String(text || "").trim();
+  const paragraphStart = String(text).lastIndexOf("\n\n", questionIndex);
+  if (paragraphStart >= 0) return String(text).slice(0, paragraphStart).trim();
+  const beforeQuestion = String(text).slice(0, questionIndex);
+  const sentenceEnd = Math.max(beforeQuestion.lastIndexOf(". "), beforeQuestion.lastIndexOf("! "));
+  return sentenceEnd >= 0 ? beforeQuestion.slice(0, sentenceEnd + 1).trim() : "";
+}
+
 const ASSESSMENT_CHECKLISTS = JSON.parse(
   fs.readFileSync(path.join(__dirname, "../data/assessment-checklists.json"), "utf-8")
 );
@@ -569,7 +579,7 @@ function formatAssessmentChecklistForPrompt(categoryKey, hasStrongerIntent, gate
 
   const checklistLines = category.checklist.map((item) => `- ${item}`).join("\n");
 
-  const baseInstruction = `Pelanggan sepertinya membahas jenis visa "${category.name}". SEBELUM menyimpulkan eligibility pelanggan atau menawarkan konsultasi, lakukan INITIAL ASSESSMENT secara bertahap dengan menggali info berikut (INI PANDUAN INTERNAL UNTUK KAMU, JANGAN ditampilkan sebagai daftar mentah ke pelanggan):
+  const baseInstruction = `Pelanggan sepertinya membahas jenis visa "${category.name}". CV wajib diminta dalam format PDF. Dokumen pendukung boleh dikirim dalam format PDF, Word, JPG, JPEG, atau PNG. SEBELUM menyimpulkan eligibility pelanggan atau menawarkan konsultasi, lakukan INITIAL ASSESSMENT secara bertahap dengan menggali info berikut (INI PANDUAN INTERNAL UNTUK KAMU, JANGAN ditampilkan sebagai daftar mentah ke pelanggan):
 ${checklistLines}
 
 CARA MENGGALI INFO INI (WAJIB dipatuhi):
@@ -592,7 +602,7 @@ CARA MENGGALI INFO INI (WAJIB dipatuhi):
             ? "email ATAU CV — sebut satu dulu, jangan menuntut dua-duanya sekaligus dalam satu kalimat kaku seperti formulir"
             : !gateStatus.hasEmail
               ? "alamat EMAIL-nya (CV-nya sendiri sudah kami terima, terima kasih)"
-              : "file CV-nya dalam format PDF/Word (email-nya sudah tercatat, terima kasih)"
+              : "file CV-nya dalam format PDF (email-nya sudah tercatat, terima kasih)"
         }). Nomor WhatsApp TIDAK PERLU ditanya sama sekali (sudah otomatis diketahui dari kontak WhatsApp).`
       : `\n\n✅ SYARAT WAJIB email+CV untuk kategori ini SUDAH terpenuhi (email & CV pelanggan sudah tercatat sistem) — konsultasi/link booking BOLEH ditawarkan secara natural seperti biasa kalau memang relevan/pelanggan sudah cukup terbuka menurut assessment di atas.`
     : "";
@@ -616,12 +626,14 @@ export function buildInitialAssessmentMessage({ opening, lang, name, hasEmail, h
       : `Halo${firstName ? ` ${firstName}` : ""}, terima kasih sudah menghubungi ${BUSINESS_NAME}! 😊`);
   const askLine = question || "";
   const wants = [];
-  if (!hasCv) wants.push(en ? "your latest CV or resume" : "CV atau resume terbaru");
+  if (!hasCv) {
+    wants.push(en ? "your latest CV or resume in PDF format" : "CV atau resume terbaru dalam format PDF");
+  }
   if (!hasEmail) wants.push(en ? "your active email address" : "alamat email yang aktif");
   const closing = wants.length
     ? en
-      ? `After that, please also send ${wants.join(" and ")} here, plus any supporting documents you have (passport, degree certificate, English test result, work references). 🙏`
-      : `Setelah itu, mohon kirimkan juga ${wants.join(" dan ")} di chat ini, ditambah dokumen pendukung kalau ada (paspor, ijazah, hasil tes Bahasa Inggris, referensi kerja). 🙏`
+      ? `After that, please also send ${wants.join(" and ")} here. Your CV must be in PDF format. Supporting documents (passport, degree certificate, English test result, work references) can be PDF, Word, JPG, JPEG, or PNG. 🙏`
+      : `Setelah itu, mohon kirimkan juga ${wants.join(" dan ")} di chat ini, CV wajib dalam format PDF. Dokumen pendukung (paspor, ijazah, hasil tes Bahasa Inggris, referensi kerja) boleh dalam format PDF, Word, JPG, JPEG, atau PNG. 🙏`
     : en
       ? "Thank you, we already have your CV and email. We will continue the assessment step by step. 🙏"
       : "Terima kasih, CV dan email kakak sudah kami terima. Kita lanjutkan assessment-nya secara bertahap ya. 🙏";
@@ -684,14 +696,14 @@ export function formatMissingDocumentsForPrompt(uploadedTypes) {
     lines.push(
       `⚠️ Dokumen WAJIB berikut BELUM terdeteksi diterima dari pelanggan ini (dihitung otomatis dari file yang sudah diupload -- kalau memang belum pernah dikirim, ini akurat): ${missingRequired
         .map((d) => d.label)
-        .join(", ")}. SEBELUM benar-benar menawarkan/mengarahkan ke konsultasi, ingatkan secara natural & hangat bahwa dokumen ini masih dibutuhkan (BUKAN seperti daftar formulir kaku) -- boleh sebutkan satu-dua dulu di satu balasan, tidak harus sekaligus semua. Kalau pelanggan BARU SAJA mengirim salah satu dokumen ini di pesan/file ini juga, JANGAN minta lagi dokumen itu (sebutkan sisanya saja yang masih kurang).`
+        .join(", ")}. CV wajib PDF; dokumen pendukung boleh PDF, Word, JPG, JPEG, atau PNG. SEBELUM benar-benar menawarkan/mengarahkan ke konsultasi, ingatkan secara natural & hangat bahwa dokumen ini masih dibutuhkan (BUKAN seperti daftar formulir kaku) -- boleh sebutkan satu-dua dulu di satu balasan, tidak harus sekaligus semua. Kalau pelanggan BARU SAJA mengirim salah satu dokumen ini di pesan/file ini juga, JANGAN minta lagi dokumen itu (sebutkan sisanya saja yang masih kurang).`
     );
   }
   if (missingOptional.length) {
     lines.push(
       `Dokumen TAMBAHAN berikut (kalau relevan/sudah ada) belum terdeteksi diterima: ${missingOptional
         .map((d) => d.label)
-        .join(", ")}. Ini TIDAK wajib dan TIDAK menghalangi proses/konsultasi -- cukup disebutkan sekilas kalau momennya pas, jangan mendesak atau dijadikan syarat.`
+        .join(", ")}. Dokumen pendukung boleh PDF, Word, JPG, JPEG, atau PNG. Ini TIDAK wajib dan TIDAK menghalangi proses/konsultasi -- cukup disebutkan sekilas kalau momennya pas, jangan mendesak atau dijadikan syarat.`
     );
   }
   return lines.join("\n\n");
@@ -1329,10 +1341,10 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
           )
         )}.${assessmentCategory === "family_visa" ? ` Dokumen pendukung untuk subtype ini: ${JSON.stringify(
           getFamilySupportingDocuments(visaSubcategory)
-        )}. Minta dokumen secara terpisah; dokumen tidak menentukan kelengkapan jawaban.` : ""} Masih ada ${missingAssessmentFields.length} field yang belum lengkap. Jangan mengarang atau menyimpulkan jawaban. Jangan menampilkan semua field sebagai formulir. Jangan bertanya ulang jika jawaban sudah tercatat. Sistem akan menambahkan satu pertanyaan assessment berikut di akhir balasan: "${nextAssessmentQuestion.question}". Jangan menulis pertanyaan assessment lain di balasan ini.`
+        )}. Minta dokumen secara terpisah; dokumen tidak menentukan kelengkapan jawaban. Dokumen pendukung boleh PDF, Word, JPG, JPEG, atau PNG.` : ""} Masih ada ${missingAssessmentFields.length} field yang belum lengkap. Jangan mengarang atau menyimpulkan jawaban. Jangan menampilkan semua field sebagai formulir. Jangan bertanya ulang jika jawaban sudah tercatat. Sistem akan menambahkan satu pertanyaan assessment berikut di akhir balasan: "${nextAssessmentQuestion.question}". Jangan menulis pertanyaan assessment lain di balasan ini.`
       : `Kategori assessment ${assessmentCategory}${visaSubcategory ? ` (${visaSubcategory})` : ""}.${assessmentCategory === "family_visa" ? ` Dokumen pendukung yang perlu diminta terpisah: ${JSON.stringify(
           getFamilySupportingDocuments(visaSubcategory)
-        )}. Dokumen tidak menentukan kelengkapan jawaban.` : ""} Jangan menanyakan ulang field assessment atau mengklaim bahwa data telah dikirim ke RMA jika Lead ID belum tersedia. Assessment ini hanya untuk Note Initial Assessment, bukan Meeting Summary atau draft LOA.`;
+        )}. Dokumen pendukung boleh PDF, Word, JPG, JPEG, atau PNG. Dokumen tidak menentukan kelengkapan jawaban.` : ""} Jangan menanyakan ulang field assessment atau mengklaim bahwa data telah dikirim ke RMA jika Lead ID belum tersedia. Assessment ini hanya untuk Note Initial Assessment, bukan Meeting Summary atau draft LOA.`;
   }
 
   const hasCv = Boolean(contact.cvReceived) || Boolean(extra.cvScreening);
@@ -1506,7 +1518,7 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
           question: nextAssessmentQuestion?.question,
         });
       } else {
-        const missing = !hasEmail && !hasCv ? "email dan CV" : !hasEmail ? "alamat email" : "file CV (PDF/Word)";
+        const missing = !hasEmail && !hasCv ? "email dan CV dalam format PDF" : !hasEmail ? "alamat email" : "file CV dalam format PDF";
         text = `Terima kasih banyak! Sebelum lanjut ke konsultasi, boleh dibantu lengkapi ${missing}-nya dulu ya 🙏 Setelah itu lengkap, kami akan bantu arahkan ke langkah booking konsultasinya.`;
       }
     }
@@ -1575,12 +1587,9 @@ export async function generateAnswer(userMessage, history = [], contact = {}, ex
       const polished = await polishReply(text, customerLang, { feeFacts: feeTableText || undefined });
       text = polished.text;
     }
-    if (
-      !assessmentComposed &&
-      nextAssessmentQuestion &&
-      !text.toLocaleLowerCase().includes(nextAssessmentQuestion.question.toLocaleLowerCase())
-    ) {
-      text = `${text}\n\n${nextAssessmentQuestion.question}`;
+    if (!assessmentComposed && nextAssessmentQuestion) {
+      const acknowledgement = removeGeneratedAssessmentQuestion(text);
+      text = [acknowledgement, nextAssessmentQuestion.question].filter(Boolean).join("\n\n");
     }
     if (resumeBookingAfterEmail && bookingLinkText && contact.jid) setBookingPendingEmail(contact.jid, false);
 

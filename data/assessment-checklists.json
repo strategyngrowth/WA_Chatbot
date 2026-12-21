@@ -150,7 +150,7 @@
         "Untuk 190/491: apakah sudah ada rencana/tawaran state nomination atau sponsor keluarga di daerah regional",
         "Untuk jalur Subclass 191: apakah pemohon memegang visa regional provisional yang memenuhi syarat dan sudah memenuhi persyaratan pathway menuju permanent residence",
         "Alamat EMAIL pelanggan (WAJIB dikumpulkan untuk kategori ini sebelum konsultasi ditawarkan)",
-        "CV pelanggan dalam format PDF/Word (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
+        "CV pelanggan dalam format PDF (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
       ],
       "requiresCvAndEmail": true,
       "sopEnforced": true
@@ -185,7 +185,7 @@
         "Untuk 494 (regional): apakah lokasi kerja yang ditawarkan berada di area regional yang eligible",
         "Untuk Labour Agreement/DAMA: apakah employer memiliki agreement yang berlaku, lokasi/occupation yang tercakup, dan concession yang relevan",
         "Alamat EMAIL pelanggan (WAJIB dikumpulkan untuk kategori ini sebelum konsultasi ditawarkan)",
-        "CV pelanggan dalam format PDF/Word (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
+        "CV pelanggan dalam format PDF (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
       ],
       "requiresCvAndEmail": true,
       "sopEnforced": true
@@ -551,7 +551,7 @@
         "Apakah occupation-nya butuh skill assessment dari assessing authority",
         "Untuk 494 (regional): apakah lokasi kerja yang ditawarkan berada di area regional yang eligible",
         "Alamat EMAIL pelanggan (WAJIB dikumpulkan untuk kategori ini sebelum konsultasi ditawarkan)",
-        "CV pelanggan dalam format PDF/Word (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
+        "CV pelanggan dalam format PDF (WAJIB diterima untuk kategori ini sebelum konsultasi ditawarkan) — nomor WhatsApp TIDAK perlu ditanya, sudah otomatis diketahui dari kontak"
       ]
     }
   }

@@ -367,3 +367,19 @@ export function recordExchange(jid, { name, userMessage, botReply }) {
 
   saveContact(contact);
 }
+
+/** Catat pesan keluar yang dikirim manual dari perangkat WhatsApp tertaut. */
+export function recordAssistantMessage(jid, text) {
+  const content = String(text || "").trim();
+  if (!jid || !content) return;
+  const contact = loadContact(jid);
+  if (!contact.firstSeenAt && contact.messages.length === 0) return;
+  const last = contact.messages[contact.messages.length - 1];
+  if (last?.role === "assistant" && last.content === content) return;
+  const now = new Date().toISOString();
+  if (!contact.firstSeenAt) contact.firstSeenAt = now;
+  contact.lastSeenAt = now;
+  contact.messages.push({ role: "assistant", content, at: now });
+  while (contact.messages.length > MAX_STORED_MESSAGES) contact.messages.shift();
+  saveContact(contact);
+}

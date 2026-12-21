@@ -16,6 +16,7 @@ import { knowledgeBaseStats } from "./retrieval.js";
 import {
   getContactContext,
   recordExchange,
+  recordAssistantMessage,
   markCvReceived,
   setContactEmail,
   markDocumentUploaded,
@@ -167,6 +168,8 @@ const MESSAGE_MAX_WAIT_MS = parseInt(process.env.MESSAGE_MAX_WAIT_MS || "120000"
 
 const pendingBuffers = new Map();
 const processingChains = new Map();
+const botSentMessageIds = new Set();
+const recentBotSentText = new Map();
 
 function scheduleFlush(sock, jid) {
   const buf = pendingBuffers.get(jid);
@@ -970,8 +973,6 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
     // non-kritikal
   }
 
-  markCvReceived(jid);
-
   let cvText = null;
   let classification;
 
@@ -1028,6 +1029,16 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
     };
   }
 
+  const isPdfFile =
+    docInfo.mimeType === "application/pdf" || docInfo.fileName.toLowerCase().endsWith(".pdf");
+  if (classification.isCv && !isPdfFile) {
+    classification = {
+      ...classification,
+      isCv: false,
+      reasoning: "CV terdeteksi, tetapi format CV yang diwajibkan adalah PDF.",
+    };
+  }
+
   logger.log(
     `[cv] Klasifikasi dokumen dari ${jid}: isCv=${classification.isCv}, jenis=${classification.documentType}. Alasan: ${classification.reasoning}`
   );
@@ -1040,12 +1051,20 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
         buffer,
         fileName: docInfo.fileName,
         mimeType: docInfo.mimeType,
-        documentType: classification.documentType,
+        documentType:
+          classification.documentType === "cv" && !classification.isCv
+            ? "lainnya"
+            : classification.documentType,
       });
       logger.log(
         `[cv] Dokumen dari ${jid} berhasil diupload ke Drive sebagai "${uploadResult.fileName}": ${uploadResult.webViewLink || uploadResult.fileId}`
       );
-      markDocumentUploaded(jid, classification.documentType);
+      markDocumentUploaded(
+        jid,
+        classification.documentType === "cv" && !classification.isCv
+          ? "lainnya"
+          : classification.documentType
+      );
     } catch (err) {
       logger.error(`[cv] Gagal upload dokumen dari ${jid} ke Google Drive (lanjut proses tanpa upload):`, err);
     }
@@ -1054,15 +1073,36 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
   }
 
   if (!classification.isCv) {
-    const { email } = getContactContext(jid);
-    const followUp = email
-      ? "File ini belum terdeteksi sebagai CV. Kalau Anda sudah mengirim CV, mohon kirim ulang dalam format PDF atau Word agar bisa kami periksa."
-      : "File ini belum terdeteksi sebagai CV. Kalau Anda sudah mengirim CV, mohon kirim ulang dalam format PDF atau Word agar bisa kami periksa. Selain itu, boleh kirim alamat email aktif Anda ya; email dan CV diperlukan sebelum kami lanjut ke konsultasi. 🙏";
+    const { email, cvReceived } = getContactContext(jid);
+    const documentNames = {
+      passport: "paspor",
+      ktp: "kartu identitas",
+      "ijazah-sertifikat": "ijazah/sertifikat",
+      "surat-referensi": "surat referensi kerja",
+      "dokumen-visa": "dokumen visa",
+    };
+    const documentName = documentNames[classification.documentType] || "dokumen";
+    let followUp = `Terima kasih, ${documentName} sudah kami terima.`;
+    if (!cvReceived) {
+      followUp += classification.documentType === "cv"
+        ? " Kalau file tadi dimaksudkan sebagai CV, mohon kirim ulang CV terbaru dalam format PDF agar bisa kami periksa."
+        : " Untuk melengkapi data, mohon kirim CV terbaru dalam format PDF juga ya. 🙏";
+    }
+    if (!email) {
+      followUp += " Kami juga masih memerlukan alamat email aktif Anda sebelum lanjut ke konsultasi.";
+    }
+    const hasMissingRequirements = !cvReceived || !email;
     recordExchange(jid, {
       name: pushName,
       userMessage: `(mengirim file: ${docInfo.fileName} -- bukan CV, jenis: ${classification.documentType})`,
-      botReply: `${GENERIC_FILE_RECEIVED_REPLY}\n\n${followUp}`,
+      botReply: hasMissingRequirements
+        ? `${GENERIC_FILE_RECEIVED_REPLY}\n\n${followUp}`
+        : GENERIC_FILE_RECEIVED_REPLY,
     });
+    if (!hasMissingRequirements) {
+      logger.log(`[keluar] ${jid}: (balasan generik sudah dikirim; CV dan email sudah tercatat)`);
+      return;
+    }
     try {
       await sock.sendMessage(jid, { text: followUp });
       logger.log(`[keluar] ${jid}: ${followUp}`);
@@ -1071,6 +1111,9 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
     }
     return;
   }
+
+  // Hanya file yang benar-benar dikenali sebagai CV yang memenuhi syarat CV.
+  markCvReceived(jid);
 
   const {
     history,
@@ -1189,6 +1232,33 @@ async function startBot() {
     msgRetryCounterCache,
   });
 
+  // Recognize messages sent by this process so their WhatsApp echo is not
+  // added twice. Other outgoing messages from the linked phone were written
+  // manually and should be kept in the conversation context for assessment.
+  const originalSendMessage = sock.sendMessage.bind(sock);
+  sock.sendMessage = async (jid, content, options) => {
+    const text = String(content?.text || content?.caption || "").trim();
+    const signature = text ? `${jid}\u0000${text}` : null;
+    const sentAt = Date.now();
+    for (const [key, expiresAt] of recentBotSentText) {
+      if (expiresAt < sentAt) recentBotSentText.delete(key);
+    }
+    if (signature) recentBotSentText.set(signature, sentAt + 60_000);
+    try {
+      const result = await originalSendMessage(jid, content, options);
+      if (result?.key?.id) {
+        botSentMessageIds.add(result.key.id);
+        if (botSentMessageIds.size > 1000) {
+          botSentMessageIds.delete(botSentMessageIds.values().next().value);
+        }
+      }
+      return result;
+    } catch (err) {
+      if (signature) recentBotSentText.delete(signature);
+      throw err;
+    }
+  };
+
   sock.ev.on("creds.update", saveCreds);
 
   sock.ev.on("chats.phoneNumberShare", ({ lid, jid: pnJid }) => {
@@ -1241,6 +1311,11 @@ async function startBot() {
     for (const msg of messages) {
       try {
         if (msg.key.fromMe) {
+          const sentText = getExtractedText(msg.message)?.trim();
+          const signature = sentText ? `${msg.key.remoteJid}\u0000${sentText}` : null;
+          const knownBotMessage = msg.key.id && botSentMessageIds.delete(msg.key.id);
+          const recentBotEcho = signature && (recentBotSentText.get(signature) || 0) >= Date.now();
+          if (signature && recentBotEcho) recentBotSentText.delete(signature);
           const timestampMs = Number(msg.messageTimestamp) * 1000;
           const isRecentAppend =
             type === "append" &&
@@ -1248,6 +1323,10 @@ async function startBot() {
             Math.abs(Date.now() - timestampMs) <= 2 * 60 * 1000;
           if (type === "notify" || isRecentAppend) {
             await handleSentTicketClosureCommand(sock, msg);
+          }
+          if (sentText && !knownBotMessage && !recentBotEcho && !sentText.startsWith("/")) {
+            recordAssistantMessage(msg.key.remoteJid, sentText);
+            logger.log(`[keluar-manual] ${msg.key.remoteJid}: ${sentText}`);
           }
           continue;
         }
