@@ -156,6 +156,7 @@ acquireSingleInstanceLock();
 
 const AUTH_DIR = "./auth_session";
 const ALLOW_GROUPS = (process.env.ALLOW_GROUPS || "false").toLowerCase() === "true";
+const ALLOW_SELF_TEST = (process.env.ALLOW_SELF_TEST || "false").toLowerCase() === "true";
 const IGNORE_JIDS = (process.env.IGNORE_JIDS || "")
   .split(",")
   .map((s) => s.trim())
@@ -1187,6 +1188,36 @@ async function processCvDocument(sock, jid, msg, pushName, docInfo) {
   }
 }
 
+async function handleSelfTestCommand(sock, msg) {
+  if (!ALLOW_SELF_TEST) return false;
+  const text = getExtractedText(msg.message)?.trim();
+  const jid = msg.key.remoteJid;
+  if (
+    !/^\/test(?:\s|$)/i.test(text || "") ||
+    !jid ||
+    jid === "status@broadcast" ||
+    jid.endsWith("@newsletter") ||
+    jid.endsWith("@g.us")
+  ) return false;
+
+  const testMessage = text.replace(/^\/test\s*/i, "").trim();
+  if (testMessage) {
+    logger.log(`[self-test] Menjalankan alur chatbot untuk chat pribadi (${msg.key.remoteJid}).`);
+    await processCombinedMessage(sock, jid, testMessage, sock.user?.name || null);
+    return true;
+  }
+
+  const stats = knowledgeBaseStats();
+  const kbStatus = stats.chunkCount > 0
+    ? `Knowledge base aktif (${stats.pageCount} halaman, ${stats.chunkCount} bagian).`
+    : "Knowledge base kosong.";
+  await sock.sendMessage(msg.key.remoteJid, {
+    text: `✅ Self-test berhasil. Bot menerima perintah dan bisa membalas chat ini. ${kbStatus}`,
+  });
+  logger.log(`[self-test] Berhasil untuk chat pribadi (${msg.key.remoteJid}).`);
+  return true;
+}
+
 async function startBot() {
   logger.pruneOldLogs();
   startAutoCrawlSchedule();
@@ -1310,6 +1341,7 @@ async function startBot() {
     for (const msg of messages) {
       try {
         if (msg.key.fromMe) {
+          if (await handleSelfTestCommand(sock, msg)) continue;
           const sentText = getExtractedText(msg.message)?.trim();
           const signature = sentText ? `${msg.key.remoteJid}\u0000${sentText}` : null;
           const knownBotMessage = msg.key.id && botSentMessageIds.delete(msg.key.id);
