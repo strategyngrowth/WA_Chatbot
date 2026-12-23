@@ -534,7 +534,7 @@ const SERVICE_SCOPE_PATTERN =
 const OUT_OF_SCOPE_TOPIC_PATTERN =
   /\b(?:flight|airfare|hotel|accommodation|pesawat|tiket pesawat|booking hotel|hotel booking|pesan tiket|pemesanan tiket|pemesanan hotel|ticket booking|(?:book|booking|reserve|purchase|buy|pesan).{0,30}\b(?:tickets?|tiket)\b|lowongan kerja|cari kerja|mencari kerja|mencari pekerjaan|cari lowongan|looking for jobs?|job vacancy|job search|recruitment|rekrutmen|tax(?:ation)?|tax advice|tax return|pajak|lawyer|attorney|pengacara|legal|law\b|hukum|contract|court|lawsuit|civil dispute|programming|coding|software development|technical support|marketing|sales|commercial|website development|business plan|curhat|obrolan umum|small talk|my favorite|what do you think about me|how are you|how.s your day|what.s up)\b/i;
 const SIMPLE_GREETING_PATTERN =
-  /^(?:(?:halo|hai|hi|hello|good morning|good afternoon|good evening|selamat (?:pagi|siang|sore|malam)|assalamualaikum|makasih|terima kasih|thanks|thank you|oke|ok|sip|iya|ya)[\s!.,🙏😊]*)+$/i;
+  /^(?:(?:halo|hai|hi|hello|good morning|good afternoon|good evening|selamat (?:pagi|siang|sore|malam)|assalamualaikum|makasih|terima kasih|thanks|thank you|oke|ok|sip|iya|ya|apa kabar(?:nya)?)(?:\s+(?:kak|ya|nih))?[\s!.,]*)+$/i;
 const FOLLOW_UP_PATTERN =
   /\b(?:it|that|this|they|them|those|these|how much|how long|what about|and|also|berapa|biayanya|syaratnya|prosesnya|terus|kalau|bagaimana|jadi|selanjutnya)\b/i;
 
@@ -962,6 +962,7 @@ spesifik, balas persis seperti CS profesional yang ramah menyapa balik dan
 menawarkan bantuan — JANGAN PERNAH bilang "belum punya informasi" untuk
 sapaan seperti ini, karena itu bukan pertanyaan yang perlu dijawab dari
 KONTEKS.
+- Kalau pelanggan menyapa sambil menanyakan kabar (mis. "apa kabar kak?" atau "how are you?"), jawab pertanyaan kabarnya secara singkat dan hangat sebelum menawarkan bantuan. Jangan langsung mengirim penolakan di luar cakupan.
 - Sapa balik secara wajar (boleh ikut menyebut nama pengirim kalau ini pertama kali dia chat), lalu tanyakan ada yang bisa dibantu — kira-kira seperti: "Halo kak, terima kasih sudah menghubungi ${BUSINESS_NAME}. Ada yang bisa kami bantu?" atau "Hai, selamat datang! Ada yang ingin ditanyakan seputar layanan kami?" — ini cuma contoh gaya, jangan dipakai kata-per-kata setiap kali, variasikan kalimatnya secara natural supaya tidak terasa seperti template yang sama diulang-ulang.
 - Kalau ini kontak yang sudah pernah chat sebelumnya (bukan pertama kali), sapaannya boleh lebih santai dan personal, tidak perlu seformal "selamat datang" seperti ke orang baru — layaknya CS yang memang sudah kenal orang itu.
 - Untuk balasan singkat seperti "makasih", "oke", "sip", cukup balas singkat juga dengan ramah (mis. "Sama-sama kak 🙏" atau "Siap, kalau ada yang mau ditanyakan lagi jangan sungkan ya") — jangan menawarkan bantuan lagi kalau percakapan memang sudah terasa selesai.
