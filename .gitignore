@@ -1,5 +1,7 @@
 node_modules/
 auth_session/
+auth_session_0d/
+auth_session_cp/
 data/conversations/
 .env
 *.log
